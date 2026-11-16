@@ -15,6 +15,7 @@
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { DestinationIndex, HotelSearchParams, HotelWithDetails } from '@/lib/types';
+import type { StayCalendar } from '@/lib/utils/stay-calendar';
 
 /**
  * Calls /api/hotels/search with the given search params.
@@ -141,6 +142,36 @@ export function useHotel(id: string) {
 /**
  * Fetch function for hotel by slug
  */
+/** One hotel's calendar marks (`slug`), or a whole destination's (`city`) */
+export interface StayCalendarSource {
+  slug?: string
+  city?: string | null
+}
+
+/**
+ * Marks for a dates calendar: special prices (festival / weekend) and nights with no room left.
+ * A hotel's (`GET /api/hotels/slug/[slug]/calendar`, hotel and review pages) or, without a slug,
+ * a destination's (`GET /api/hotels/calendar?city=`, the search box). Loaded with the page, so the
+ * marks are there when the calendar opens.
+ */
+export function useHotelCalendar({ slug, city }: StayCalendarSource) {
+  const url = slug
+    ? `/api/hotels/slug/${slug}/calendar`
+    : city
+      ? `/api/hotels/calendar?city=${encodeURIComponent(city)}`
+      : null;
+  return useQuery({
+    queryKey: ['hotel', 'calendar', url],
+    queryFn: async (): Promise<StayCalendar> => {
+      const response = await fetch(url!);
+      if (!response.ok) throw new Error('Failed to fetch the calendar');
+      return (await response.json()).data;
+    },
+    enabled: !!url,
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
 async function fetchHotelBySlug(
   slug: string,
   checkIn?: string,

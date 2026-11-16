@@ -108,7 +108,7 @@ export default async function BookingPage({
   const { data: hotel, error: hotelError } = await db
     .from('hotels')
     .select(
-      'id, name, address_line_1, city, state, star_rating, cancellation_policy, check_in_from_time, check_out_time, pet_policy_text, ' +
+      'id, name, address_line_1, city, state, star_rating, cancellation_policy, check_in_from_time, check_out_time, pet_policy_text, gst_rate, ' +
         'hotel_images!hotel_images_hotel_id_fkey(image_url, is_primary, display_order)'
     )
     .eq('slug', slug)

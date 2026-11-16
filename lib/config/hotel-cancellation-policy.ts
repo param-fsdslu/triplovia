@@ -3,18 +3,18 @@ import { calculateGatewayFee } from './cancellation-policy'
 export type HotelCancellationPolicy = 'flexible' | 'moderate' | 'strict'
 export type BookingCancellationPolicy = HotelCancellationPolicy | 'legacy'
 export const HOTEL_CANCELLATION_POLICIES: Record<HotelCancellationPolicy, { title: string; rows: [string, string][]; commission: string }> = {
-  flexible: { title: 'Policy 1: Flexible', rows: [
+  flexible: { title: 'POLICY 1: FLEXIBLE', rows: [
     ['Cancellation made 24 hours or more before scheduled check-in time', '100% refund'],
     ['Cancellation within 24 hours of check-in, or no-show', 'No refund (100% retained by Vendor)'],
-  ], commission: 'Triplovia’s commission shall apply only to the amount retained by the Vendor.' },
-  moderate: { title: 'Policy 2: Moderate', rows: [
+  ], commission: 'Triplovia’s Commission shall apply only to the amount retained by the Vendor.' },
+  moderate: { title: 'POLICY 2: MODERATE', rows: [
     ['Cancellation made 72 hours or more before scheduled check-in time', '100% refund'],
-    ['Cancellation made less than 72 hours and at least 24 hours before check-in', '50% refund'],
+    ['Cancellation made between 72 hours and 24 hours before check-in', '50% refund'],
     ['Cancellation within 24 hours of check-in, or no-show', 'No refund'],
-  ], commission: 'Triplovia’s commission shall apply only to the amount retained by the Vendor.' },
-  strict: { title: 'Policy 3: Strict', rows: [['Any cancellation, irrespective of timing, or no-show', 'Non-refundable']], commission: 'Triplovia’s commission shall be payable in full immediately upon confirmation of the booking.' },
+  ], commission: 'Triplovia’s Commission shall apply only to the amount retained by the Vendor.' },
+  strict: { title: 'POLICY 3: STRICT', rows: [['Any cancellation, irrespective of timing', 'Non-refundable']], commission: 'Triplovia’s Commission shall be payable in full immediately upon confirmation of the Booking.' },
 }
-export const VENDOR_CANCELLATION_TERMS = 'If the Vendor cancels a confirmed booking, the Vendor must refund 100% of any advance booking amount to the Guest within 48 hours and pay Triplovia the full commission that would have been payable for the booking.'
+export const VENDOR_CANCELLATION_TERMS = 'Where the Vendor cancels a confirmed Booking, the Vendor shall: (i) refund 100% of any advance booking amount to the Guest within forty-eight (48) hours of such cancellation; and (ii) pay to Triplovia the full Commission that would have been payable in respect of that Booking, as a pre-agreed liquidated charge for the lost transaction and not by way of penalty.'
 export function isHotelCancellationPolicy(value: unknown): value is HotelCancellationPolicy {
   return typeof value === 'string' && Object.hasOwn(HOTEL_CANCELLATION_POLICIES, value)
 }

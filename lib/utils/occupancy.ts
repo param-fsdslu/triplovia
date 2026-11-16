@@ -7,7 +7,7 @@
  * Limits come from room_types.max_adults / max_children / max_occupancy. A room with
  * max_children 0 (the default, often left unset) still takes children in its adult places.
  */
-import { calculateGuestCharges, getInclusivePrice } from '@/lib/utils'
+import { calculateBookingTax, calculateGuestCharges, getInclusivePrice } from '@/lib/utils'
 
 export interface OccupancyRoom {
   name?: string
@@ -117,6 +117,8 @@ export interface PricedRoom extends OccupancyRoom {
   standard_occupancy?: number | null
   extra_bed_price?: number | null
   child_price?: number | null
+  /** The hotel's own room GST percentage (hotels.gst_rate), stamped on its room types; slabs without it */
+  gst_rate?: number | null
 }
 
 /**
@@ -125,7 +127,7 @@ export interface PricedRoom extends OccupancyRoom {
  * by the ages picked in the guests picker; an unknown age counts as 6–11), as the review page charges them.
  */
 export function partyNightlyPrice(room: PricedRoom, rooms: number, party: RoomGuests & { childAges?: Array<number | null> }) {
-  const roomsPrice = getInclusivePrice(room.current_price ?? room.base_price) * rooms
+  const roomsPrice = getInclusivePrice(room.current_price ?? room.base_price, room.gst_rate) * rooms
   const charges = calculateGuestCharges(
     {
       qty: rooms,
@@ -143,6 +145,23 @@ export function partyNightlyPrice(room: PricedRoom, rooms: number, party: RoomGu
     extraGuests: charges.extraAdults + charges.extraChildren,
     total: roomsPrice + charges.total,
   }
+}
+
+/**
+ * The party's whole stay in this room type, incl. taxes & fees and extra-guest charges: taxed on
+ * the stay's room total like the review page, so it matches there to the rupee (a rounded night
+ * × nights can be ₹1–2 off). Without dates (`nights` 0) it is a night's price.
+ */
+export function partyStayPrice(
+  room: PricedRoom,
+  rooms: number,
+  party: RoomGuests & { childAges?: Array<number | null> },
+  nights: number
+): number {
+  const night = partyNightlyPrice(room, rooms, party)
+  if (!(nights > 0)) return night.total
+  const nightly = room.current_price ?? room.base_price
+  return Math.round(calculateBookingTax(nightly, nightly * rooms * nights, 0, room.gst_rate).totalAmount) + night.extraBeds * nights
 }
 
 /** "2,6" (the `ages` URL param) → one age per child: 1–11, or null where it's missing */

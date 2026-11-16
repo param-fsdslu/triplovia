@@ -10,6 +10,7 @@ import { RoomTypesManager } from '@/components/admin/RoomTypesManager'
 import { MealPlansManager } from '@/components/admin/MealPlansManager'
 import { RoomInventoryManager } from '@/components/admin/RoomInventoryManager'
 import { RoomPricingManager } from '@/components/admin/RoomPricingManager'
+import { HotelLegalForm } from '@/components/admin/HotelLegalForm'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { redirect } from 'next/navigation'
@@ -52,6 +53,7 @@ export default async function EditHotelPage({
           <TabsTrigger value="images">Images</TabsTrigger>
           <TabsTrigger value="amenities">Amenities</TabsTrigger>
           <TabsTrigger value="meals">Meal Plans</TabsTrigger>
+          <TabsTrigger value="legal">Legal</TabsTrigger>
         </TabsList>
 
         <TabsContent value="details" className="mt-6">
@@ -187,6 +189,26 @@ export default async function EditHotelPage({
             </CardHeader>
             <CardContent>
               <MealPlansManager hotelId={hotel.id} mealPlans={mealPlans} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="legal" className="mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Legal &amp; GST</CardTitle>
+              <CardDescription>
+                The property's GST registration, and the GST percentage charged on its rooms when guests book
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <HotelLegalForm
+                hotelId={hotel.id}
+                gstNumber={hotel.gst_number}
+                legalName={hotel.legal_name}
+                legalAddress={hotel.legal_address}
+                gstRate={hotel.gst_rate}
+              />
             </CardContent>
           </Card>
         </TabsContent>

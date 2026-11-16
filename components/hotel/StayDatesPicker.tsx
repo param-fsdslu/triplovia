@@ -5,6 +5,12 @@
  * check-out, from today to getMaxBookableDate() (MAX_BOOKING_MONTHS_AHEAD months ahead). The
  * dates go into useSearchStore only once both are picked, so prices and availability reload
  * once (useHotelBySlug keeps the page on screen meanwhile).
+ *
+ * With the hotel's `slug`, the days carry its marks (useMarkedDayButton, ./StayDayMarks.tsx)
+ * in the date itself, by request: a tinted cell with a small icon in its corner. Gold + sparkle for
+ * a festival / special price, blue + sun for a weekend price, red + struck out + "no entry" for
+ * nights with no room left (blocked or fully booked). No key under the calendar; each day's
+ * tooltip says what its mark means. A sold-out day stays pickable: it can still be a check-out day.
  */
 import { useEffect, useState } from 'react'
 import { differenceInCalendarDays, format, startOfToday } from 'date-fns'
@@ -13,10 +19,11 @@ import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useSearchStore } from '@/lib/stores/use-search-store'
 import { cn, getMaxBookableDate, MAX_BOOKING_MONTHS_AHEAD } from '@/lib/utils'
+import { useMarkedDayButton } from './StayDayMarks'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export function StayDatesPicker({ className }: { className?: string }) {
+export function StayDatesPicker({ className, slug }: { className?: string; slug?: string }) {
   const checkIn = useSearchStore((s) => s.checkIn)
   const checkOut = useSearchStore((s) => s.checkOut)
   const setDateRange = useSearchStore((s) => s.setDateRange)
@@ -24,6 +31,8 @@ export function StayDatesPicker({ className }: { className?: string }) {
   // The range being picked; the store keeps the last complete one
   const [draft, setDraft] = useState<{ from?: Date; to?: Date }>({})
   const [months, setMonths] = useState(1)
+  // The hotel's marked days (festival / weekend prices, sold-out nights), shown in the dates themselves
+  const DayButton = useMarkedDayButton({ slug })
 
   useEffect(() => {
     setMonths(window.matchMedia('(min-width: 768px)').matches ? 2 : 1)
@@ -88,6 +97,7 @@ export function StayDatesPicker({ className }: { className?: string }) {
           defaultMonth={draft.from ?? checkIn}
           disabled={(date) => date < startOfToday() || date > getMaxBookableDate()}
           toDate={getMaxBookableDate()}
+          components={{ DayButton }}
           initialFocus
         />
         <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">

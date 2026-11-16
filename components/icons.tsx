@@ -117,6 +117,7 @@ import { PencilSimpleIcon as PhPencilSimple } from '@phosphor-icons/react/dist/s
 import { PhoneIcon as PhPhone } from '@phosphor-icons/react/dist/ssr/Phone'
 import { PlusIcon as PhPlus } from '@phosphor-icons/react/dist/ssr/Plus'
 import { PrinterIcon as PhPrinter } from '@phosphor-icons/react/dist/ssr/Printer'
+import { ConfettiIcon as PhConfetti } from '@phosphor-icons/react/dist/ssr/Confetti'
 import { ProhibitIcon as PhProhibit } from '@phosphor-icons/react/dist/ssr/Prohibit'
 import { QuotesIcon as PhQuotes } from '@phosphor-icons/react/dist/ssr/Quotes'
 import { SailboatIcon as PhSailboat } from '@phosphor-icons/react/dist/ssr/Sailboat'
@@ -370,6 +371,7 @@ export const SlidersHorizontal = solid(PhSlidersHorizontal, 'SlidersHorizontal')
 export const Smartphone = solid(PhDeviceMobile, 'Smartphone')
 export const Snowflake = solid(PhSnowflake, 'Snowflake')
 export const SortAsc = bold(PhSortAscending, 'SortAsc')
+export const PartyPopper = solid(PhConfetti, 'PartyPopper')
 export const Sparkles = solid(PhSparkle, 'Sparkles')
 export const Star = solid(PhStar, 'Star')
 export const Store = solid(PhStorefront, 'Store')

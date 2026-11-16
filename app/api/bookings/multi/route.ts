@@ -239,11 +239,14 @@ const handler = async (request: NextRequest) => {
       .gte('valid_to', body.checkInDate)
     const priceRules = (priceRulesData || []) as PriceRuleInput[]
 
+    // The hotel's own room GST percentage (admin Legal tab) replaces the price slabs when set
+    const { data: hotelTax } = await db.from('hotels').select('gst_rate').eq('id', body.hotelId).maybeSingle()
+
     // Per-room-type breakdown: subtotal (nightly rates resolved), GST rate, and tax components
     const roomBreakdowns = body.rooms.map((sel) => {
       const rt = roomTypeMap.get(sel.roomTypeId)!
       const { subtotal } = calculateRoomStayPricing(rt, body.checkInDate, body.checkOutDate, sel.numRooms, priceRules)
-      const gstRate = getRoomGstRate(rt.base_price)
+      const gstRate = getRoomGstRate(rt.base_price, hotelTax?.gst_rate)
       const gstAmount = subtotal * gstRate
       const serviceCharge = subtotal * 0.06
       const gstOnServiceCharge = serviceCharge * 0.18

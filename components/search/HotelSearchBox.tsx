@@ -46,6 +46,7 @@ import { ChildAgeSelects } from './ChildAgeSelects'
 import { GuestsGoodToKnow } from './GuestsGoodToKnow'
 import { childAgesParam } from '@/lib/utils/occupancy'
 import { DEFAULT_DESTINATION } from '@/lib/config/search'
+import { useMarkedDayButton } from '@/components/hotel/StayDayMarks'
 
 /** The region line under a destination: known for the default one, else empty */
 const destinationFor = (name: string): Destination =>
@@ -190,6 +191,8 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
   )
   // The destination shown (the default until the guest picks one) is the city the homepage travel stories follow
   const destinationName = destination.name
+  // The calendar marks every weekend, and that city's festival prices and sold-out nights (hotel/StayDayMarks)
+  const DayButton = useMarkedDayButton({ city: destinationName }, { allWeekends: true })
   useEffect(() => {
     setPickedCity(destinationName)
   }, [destinationName, setPickedCity])
@@ -374,6 +377,7 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
                 defaultMonth={checkIn}
                 disabled={(date) => date < startOfToday() || date > getMaxBookableDate()}
                 toDate={getMaxBookableDate()}
+                components={{ DayButton }}
                 initialFocus
               />
             </PopoverContent>

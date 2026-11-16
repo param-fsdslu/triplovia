@@ -122,6 +122,8 @@ interface Hotel {
   cancellation_policy?: string | null
   id: string
   slug?: string
+  /** The hotel's own room GST percentage (admin Legal tab); the price slabs apply without it */
+  gst_rate?: number | null
   name: string
   address_line_1: string
   city: string
@@ -234,7 +236,7 @@ export function BookingForm({ hotel, room, mealPlans = [], priceRules = [], user
     return sum + mealPlanCost(mp, numAdults, childrenAges, numNights).total
   }, 0)
 
-  const tax = calculateBookingTax(room.base_price, baseSubtotal, mealPlanTotal)
+  const tax = calculateBookingTax(room.base_price, baseSubtotal, mealPlanTotal, hotel.gst_rate)
 
   // Beyond the room's included places: extra beds for adults, the child price for ages 6–11
   const guestCharges = calculateGuestCharges(
@@ -268,7 +270,7 @@ export function BookingForm({ hotel, room, mealPlans = [], priceRules = [], user
   useEffect(() => {
     if (!hotel.slug) return
     setCart({
-      hotel: { id: hotel.id, slug: hotel.slug, name: hotel.name },
+      hotel: { id: hotel.id, slug: hotel.slug, name: hotel.name, gstRate: hotel.gst_rate },
       rooms: [{ id: room.id, name: room.name, qty: numRooms, price: cartPrice }],
       checkIn: checkInStr || undefined,
       checkOut: checkOutStr || undefined,

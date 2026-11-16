@@ -20,7 +20,8 @@ import type {
   DestinationIndex,
   DestinationPlace,
 } from '@/lib/types';
-import { calculateRoomStayPricing } from '@/lib/utils';
+import { calculateRoomStayPricing, getMaxBookableDate, getRoomPriceForNight, getStayNightDates } from '@/lib/utils';
+import type { StayCalendar, StayCalendarDay } from '@/lib/utils/stay-calendar';
 import { hotelDistrict, loadIndiaLocations } from '@/lib/utils/india-locations';
 import { serverLog } from '@/lib/utils/server-log'
 
@@ -111,6 +112,116 @@ export class HotelService {
       result.set(room.id, Math.round(average * 100) / 100);
     }
     return result;
+  }
+
+  /**
+   * The hotel page's dates calendar: for every night from today to the end of the booking window,
+   * the price rule in force (festival / long weekend / custom / weekend, across the hotel's room
+   * types) and whether no room of any type is left (inventory blocks + bookings). Ordinary days
+   * are left out. Only marks leave the server: no counts, guests or block reasons.
+   */
+  static async getStayCalendar(slug: string): Promise<StayCalendar | null> {
+    const db = await createClient();
+    const { data: hotel, error } = await db
+      .from('hotels')
+      .select('id, room_types(id, base_price, num_available_rooms, status)')
+      .eq('slug', slug)
+      .eq('status', 'active')
+      .single();
+    if (error || !hotel) return null;
+    return this.stayCalendarFor(db, (hotel.room_types ?? []) as any[]);
+  }
+
+  /**
+   * The same marks for a whole destination (the search box's calendar, before a stay is picked):
+   * a special / weekend price when any active stay in the city (or district) has one that night,
+   * "no room left" only when none of them has a room.
+   */
+  static async getCityStayCalendar(city: string): Promise<StayCalendar> {
+    const db = await createClient();
+    const { data, error } = await db
+      .from('hotels')
+      .select('id, city, district, room_types(id, base_price, num_available_rooms, status)')
+      .eq('status', 'active');
+    if (error) {
+      serverLog.error('Error loading the city calendar:', error);
+      return { days: {} };
+    }
+    const rooms = (data || [])
+      .filter((hotel: any) => sameCity(hotel.city, city) || sameCity(hotel.district, city))
+      .flatMap((hotel: any) => hotel.room_types ?? []);
+    return this.stayCalendarFor(db, rooms);
+  }
+
+  /** The marks for a set of room types: one hotel's, or every stay's in a city */
+  private static async stayCalendarFor(
+    db: Awaited<ReturnType<typeof createClient>>,
+    roomTypes: { id: string; base_price: number; num_available_rooms: number | null; status: string }[]
+  ): Promise<StayCalendar> {
+    const rooms = roomTypes.filter((rt) => rt.status === 'available');
+    const days: StayCalendar['days'] = {};
+    if (rooms.length === 0) return { days };
+    const roomTypeIds = rooms.map((rt) => rt.id);
+
+    // Today in India, where the stays are; one day past the window so its last night is covered
+    const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+    const windowEnd = getMaxBookableDate();
+    windowEnd.setDate(windowEnd.getDate() + 1);
+    const lastDay = windowEnd.toISOString().slice(0, 10);
+
+    // Admin client for bookings and blocks: everyone's count (a visitor's own client only sees theirs)
+    const admin = createAdminClient();
+    const [{ data: rules }, { data: bookings }, { data: blocks }] = await Promise.all([
+      db
+        .from('price_rules')
+        .select('*')
+        .in('room_type_id', roomTypeIds)
+        .eq('is_active', true)
+        .lte('valid_from', lastDay)
+        .gte('valid_to', today),
+      admin
+        .from('bookings')
+        .select('room_type_id, num_rooms, check_in_date, check_out_date')
+        .in('room_type_id', roomTypeIds)
+        .in('booking_status', ['confirmed', 'pending'])
+        .in('payment_status', ['paid', 'pending', 'processing'])
+        .lt('check_in_date', lastDay)
+        .gt('check_out_date', today),
+      admin
+        .from('room_inventory_blocks')
+        .select('room_type_id, rooms_blocked, start_date, end_date')
+        .in('room_type_id', roomTypeIds)
+        .lte('start_date', lastDay)
+        .gte('end_date', today),
+    ]);
+    const priceRules = (rules || []) as PriceRule[];
+
+    for (const date of getStayNightDates(today, lastDay)) {
+      const day: StayCalendarDay = {};
+
+      // A festival / long weekend / custom rule on any room type wins over a weekend rule
+      const nightly = rooms.map((room) => getRoomPriceForNight(room, date, priceRules));
+      const rule = nightly.find((n) => n.priceType && n.priceType !== 'weekend') ?? nightly.find((n) => n.priceType);
+      if (rule?.priceType) {
+        day.priceType = rule.priceType;
+        if (rule.label) day.label = rule.label;
+      }
+
+      // A booking takes its nights (check-in up to the night before check-out); a block both its end dates
+      const roomLeft = rooms.some((room) => {
+        const booked = (bookings || [])
+          .filter((b: any) => b.room_type_id === room.id && b.check_in_date <= date && b.check_out_date > date)
+          .reduce((sum: number, b: any) => sum + (b.num_rooms || 1), 0);
+        const blocked = (blocks || [])
+          .filter((b: any) => b.room_type_id === room.id && b.start_date <= date && b.end_date >= date)
+          .reduce((sum: number, b: any) => sum + (b.rooms_blocked || 0), 0);
+        return (room.num_available_rooms || 0) - booked - blocked > 0;
+      });
+      if (!roomLeft) day.soldOut = true;
+
+      if (day.priceType || day.soldOut) days[date] = day;
+    }
+    return { days };
   }
 
   /**
@@ -368,6 +479,11 @@ export class HotelService {
           2
         : undefined;
 
+    // Each room type carries the hotel's own GST percentage (Legal tab), which prices are shown with
+    if (data.room_types?.length) {
+      data.room_types = data.room_types.map((rt: any) => ({ ...rt, gst_rate: data.gst_rate ?? null }));
+    }
+
     if (checkIn && checkOut && data.room_types?.length) {
       const [availableMap, priceMap] = await Promise.all([
         // Admin client: everyone's bookings count (a visitor's own client only sees theirs); only counts come back
@@ -539,14 +655,8 @@ export class HotelService {
   }
 
   /**
-   * The homepage "Featured stays": the active stays a super admin featured (`is_featured`), best
-   * location rating first, at most FEATURED_STAYS_LIMIT. Until any is featured, the best-rated
-   * active stays instead, so the section isn't empty. Cached for 10 minutes by useFeaturedHotels.
-   */
-  /**
-   * Homepage "Featured stays": the active stays a super admin featured, best location rating first.
-   * With `city` (the search box's destination), only that city's featured stays (by request); its
-   * district matches too. While no stay anywhere is featured, the best-rated active stays stand in.
+   * Homepage "Featured stays": active stays a super admin featured, best location rating first.
+   * With `city`, the stay must match the destination city or district.
    */
   static async getFeaturedHotels(limit: number = FEATURED_STAYS_LIMIT, city?: string | null): Promise<HotelWithDetails[]> {
     const db = await createClient();
@@ -556,6 +666,7 @@ export class HotelService {
       .from('hotels')
       .select(STAY_CARD_SELECT)
       .eq('status', 'active')
+      .eq('is_featured', true)
       .order('location_rating', { ascending: false, nullsFirst: false });
     if (error) {
       serverLog.error('Error fetching featured hotels:', error);
@@ -563,10 +674,7 @@ export class HotelService {
       return [];
     }
 
-    const stays = data || [];
-    const anyFeatured = stays.some((hotel: any) => hotel.is_featured);
-    return stays
-      .filter((hotel: any) => !anyFeatured || hotel.is_featured)
+    return (data || [])
       .filter((hotel: any) => !city || sameCity(hotel.city, city) || sameCity(hotel.district, city))
       .slice(0, count)
       .map(toStayCard);
@@ -605,6 +713,7 @@ export class HotelService {
 /** Fields for a stay card (home/FeaturedStayCard): featured and similar stays */
 const STAY_CARD_SELECT = `
   id,
+  gst_rate,
   name,
   slug,
   description,

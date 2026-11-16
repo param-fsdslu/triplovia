@@ -12,10 +12,13 @@ import { addDays, differenceInCalendarDays, format, startOfDay } from 'date-fns'
 import { CalendarDays, Hotel, MapPin, Star, Users } from '@/components/icons'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useMarkedDayButton } from '@/components/hotel/StayDayMarks'
 import { cn, getMaxBookableDate } from '@/lib/utils'
 
 export interface StaySummaryHotel {
   name: string
+  /** With it, the date pickers mark the hotel's festival / weekend prices and sold-out nights */
+  slug?: string
   address_line_1?: string
   city: string
   state: string
@@ -96,6 +99,7 @@ export function StaySummaryCard({
   children,
 }: StaySummaryCardProps) {
   const nights = checkIn && checkOut ? differenceInCalendarDays(checkOut, checkIn) : 0
+  const DayButton = useMarkedDayButton({ slug: hotel.slug })
   const address = [hotel.address_line_1, hotel.city, hotel.state].filter(Boolean).join(', ')
 
   return (
@@ -138,9 +142,11 @@ export function StaySummaryCard({
             <Calendar
               mode="single"
               selected={checkIn}
+              defaultMonth={checkIn}
               onSelect={onCheckInChange}
               disabled={(date) => date < startOfDay(new Date()) || date > getMaxBookableDate()}
               toDate={getMaxBookableDate()}
+              components={{ DayButton }}
               initialFocus
             />
           }
@@ -161,9 +167,11 @@ export function StaySummaryCard({
             <Calendar
               mode="single"
               selected={checkOut}
+              defaultMonth={checkOut ?? checkIn}
               onSelect={onCheckOutChange}
               disabled={(date) => date < (checkIn ? addDays(checkIn, 1) : new Date()) || date > getMaxBookableDate()}
               toDate={getMaxBookableDate()}
+              components={{ DayButton }}
               initialFocus
             />
           }

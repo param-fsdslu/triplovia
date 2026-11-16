@@ -7,6 +7,7 @@
  * BookingCartBar or "Select rooms" bar), the review page and the payment pages. The summary goes
  * back to the hotel's rooms with the cart's stay, the button to the review page.
  */
+import { useTransition } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { usePathname, useRouter } from '@/i18n/routing'
 import { BookingCartBar } from './BookingCartBar'
@@ -28,6 +29,8 @@ export function FloatingCartBar() {
   const pathname = usePathname()
   const router = useRouter()
   const hydrated = useCartHydration()
+  // Pending until the review page is on screen: the checkout button shows a spinner meanwhile
+  const [checkingOut, startCheckout] = useTransition()
   const cart = useCartStore(
     useShallow(({ hotel, rooms, checkIn, checkOut, adults, children, pets }) => ({
       hotel,
@@ -55,7 +58,7 @@ export function FloatingCartBar() {
       <div aria-hidden className="h-17" />
       <BookingCartBar
         hotelName={hotel.name}
-        rooms={cart.rooms.map((r) => ({ id: r.id, name: r.name, base_price: r.price }))}
+        rooms={cart.rooms.map((r) => ({ id: r.id, name: r.name, base_price: r.price, gst_rate: hotel.gstRate }))}
         cart={new Map(cart.rooms.map((r) => [r.id, r.qty]))}
         staySummary={staySummary}
         onEdit={() => {
@@ -63,7 +66,8 @@ export function FloatingCartBar() {
           router.push(`/hotels/${hotel.slug}#rooms`)
         }}
         onClear={() => leaveEmptyCart(hotel.id, true)}
-        onCheckout={() => router.push(cartCheckoutHref(cart))}
+        checkingOut={checkingOut}
+        onCheckout={() => startCheckout(() => router.push(cartCheckoutHref(cart)))}
       />
     </>
   )

@@ -53,6 +53,8 @@ interface HotelCardProps {
       display_order: number
     }>
     minPrice: number
+    /** The hotel's own room GST percentage, when it has one */
+    gst_rate?: number | null
     maxPrice: number
     /** Cheapest room price within the active price filter range. Falls back to minPrice when absent. */
     displayPrice?: number
@@ -325,7 +327,7 @@ export function HotelCard({ hotel, priceForGroup = false }: HotelCardProps) {
                 {/* "from" only when showing the overall minimum (no price filter active) */}
                 {!hotel.displayPrice && <p className="col-start-1 text-[11px] font-medium text-muted-foreground">Starting from</p>}
                 <p className="col-start-2 row-span-3 row-start-1 text-right font-heading text-lg font-extrabold leading-tight text-foreground sm:text-xl @xl:text-2xl">
-                  {formatCurrency(getInclusivePrice(hotel.displayPrice ?? hotel.minPrice))}
+                  {formatCurrency(getInclusivePrice(hotel.displayPrice ?? hotel.minPrice, hotel.gst_rate))}
                 </p>
                 <PriceNote className="col-start-1" parts={['per night', 'incl. taxes & fees']} />
                 {priceForGroup && <p className="col-start-1 mt-0.5 text-[11px] font-medium text-destructive">Not available for your search</p>}

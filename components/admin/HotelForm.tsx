@@ -1,7 +1,7 @@
 'use client'
 
 import { CancellationPolicyMatrix } from '@/components/hotel/CancellationPolicyMatrix'
-import { HOTEL_CANCELLATION_POLICIES, hotelPolicyText, isHotelCancellationPolicy, type HotelCancellationPolicy } from '@/lib/config/hotel-cancellation-policy'
+import { HOTEL_CANCELLATION_POLICIES, VENDOR_CANCELLATION_TERMS, hotelPolicyText, isHotelCancellationPolicy, type HotelCancellationPolicy } from '@/lib/config/hotel-cancellation-policy'
 import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -485,7 +485,7 @@ export function HotelForm({ hotel, isEdit = false }: HotelFormProps) {
 
         <div className="space-y-2">
           <Label>Cancellation Policy *</Label>
-          <p className="text-sm text-muted-foreground">Select one policy. It applies to new bookings; existing bookings keep their original terms.</p>
+          <p className="text-sm text-muted-foreground">The Vendor shall select one of the following cancellation policies by marking the relevant box and initialling against its selection.</p>
           <Select value={formData.cancellation_policy} onValueChange={(value) => {
             if (isHotelCancellationPolicy(value)) setFormData(prev => ({ ...prev, cancellation_policy: value, cancellation_policy_text: hotelPolicyText(value) }))
           }}>
@@ -493,7 +493,7 @@ export function HotelForm({ hotel, isEdit = false }: HotelFormProps) {
             <SelectContent>{(Object.keys(HOTEL_CANCELLATION_POLICIES) as HotelCancellationPolicy[]).map(policy => <SelectItem key={policy} value={policy}>{HOTEL_CANCELLATION_POLICIES[policy].title}</SelectItem>)}</SelectContent>
           </Select>
           {isHotelCancellationPolicy(formData.cancellation_policy) && <div className="rounded-xl border border-border bg-card p-4"><CancellationPolicyMatrix policy={formData.cancellation_policy} vendorTerms={false} commission /></div>}
-          <p className="text-sm text-muted-foreground">If the vendor cancels a confirmed booking, 100% of the advance must be refunded within 48 hours, and full Triplovia commission remains payable.</p>
+          <p className="text-sm text-muted-foreground">{VENDOR_CANCELLATION_TERMS}</p>
 
         </div>
 

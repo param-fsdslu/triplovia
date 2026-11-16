@@ -249,11 +249,27 @@ export const SERVICE_CHARGE_RATE = 0.06;        // 6% service charge on room sub
 export const GST_ON_SERVICE_CHARGE_RATE = 0.18; // 18% GST on the service charge
 
 // ─── Room GST slab helper ─────────────────────────────────────────────────────
+/** The highest GST percentage a hotel may set for its rooms (admin hotel page, Legal tab) */
+export const HOTEL_GST_RATE_MAX = 28
+
 /**
- * Determines the room GST rate from the per-room base price (not the booking total).
+ * A hotel's own room GST (`hotels.gst_rate`, a percentage such as 12, set on the admin hotel page's
+ * Legal tab) as a fraction; undefined when the hotel has none, so the price slabs apply.
+ */
+export function hotelGstRate(percent: unknown): number | undefined {
+  if (percent === null || percent === undefined || percent === '') return undefined
+  const value = Number(percent)
+  return Number.isFinite(value) && value >= 0 && value <= HOTEL_GST_RATE_MAX ? value / 100 : undefined
+}
+
+/**
+ * Determines the room GST rate: the hotel's own percentage when it has set one (`hotelGstPercent`,
+ * hotels.gst_rate), else from the per-room base price (not the booking total).
  * Slabs: <₹1000 → 0%, ₹1000–₹7500 → 5%, >₹7500 → 18%.
  */
-export function getRoomGstRate(pricePerRoom: number): number {
+export function getRoomGstRate(pricePerRoom: number, hotelGstPercent?: unknown): number {
+  const own = hotelGstRate(hotelGstPercent)
+  if (own !== undefined) return own;
   if (pricePerRoom < 1000) return 0;
   if (pricePerRoom <= 7500) return 0.05;
   return 0.18;
@@ -267,7 +283,7 @@ export interface TaxBreakdown {
   mealSubtotal: number;
   /** roomSubtotal + mealSubtotal — combined pre-tax base for display. */
   taxableBase: number;
-  /** Room GST rate determined by per-room price (0, 0.05, or 0.18). */
+  /** Room GST rate: the hotel's own, else by per-room price (0, 0.05, or 0.18). */
   gstRate: number;
   /** GST on room subtotal at the applicable slab rate. */
   roomGstAmount: number;
@@ -298,13 +314,15 @@ export interface TaxBreakdown {
  * @param pricePerRoom  per-unit room base price, used only to determine the GST slab
  * @param roomSubtotal  total room cost (pricePerRoom × rooms × nights)
  * @param mealPlanTotal add-on meal total; taxed separately at 5%
+ * @param hotelGstPercent the hotel's own room GST percentage (hotels.gst_rate); replaces the slab when set
  */
 export function calculateBookingTax(
   pricePerRoom: number,
   roomSubtotal: number,
-  mealPlanTotal: number = 0
+  mealPlanTotal: number = 0,
+  hotelGstPercent?: unknown
 ): TaxBreakdown {
-  const gstRate = getRoomGstRate(pricePerRoom);
+  const gstRate = getRoomGstRate(pricePerRoom, hotelGstPercent);
   const roomGstAmount = roomSubtotal * gstRate;
   const mealGstAmount = mealPlanTotal * MEAL_GST_RATE;
   const serviceCharge = roomSubtotal * SERVICE_CHARGE_RATE;
@@ -332,6 +350,6 @@ export function calculateBookingTax(
  * Returns the all-inclusive display price for a single-night base price (no meals).
  * Used on hotel cards, room cards, and price-range summaries.
  */
-export function getInclusivePrice(basePrice: number): number {
-  return Math.round(calculateBookingTax(basePrice, basePrice, 0).totalAmount);
+export function getInclusivePrice(basePrice: number, hotelGstPercent?: unknown): number {
+  return Math.round(calculateBookingTax(basePrice, basePrice, 0, hotelGstPercent).totalAmount);
 }

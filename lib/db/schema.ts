@@ -576,6 +576,12 @@ export const TABLES: Record<string, TableDef> = {
       // Nearby places & connectivity: [{ type, name, distance_km }], nearest first (lib/utils/nearby-places.ts)
       nearby_places: { type: 'json', default: [] },
       inventory_source: { type: 'text', default: 'manual' },
+      // Legal tab (admin hotel page, lib/actions/admin/hotel-legal.ts): the property's GST registration.
+      // gst_rate = its room GST percentage, charged on bookings instead of the price slabs; NULL = slabs
+      gst_number: { type: 'text' },
+      legal_name: { type: 'text' },
+      legal_address: { type: 'text' },
+      gst_rate: { type: 'numeric' },
     },
     unique: [['slug']],
     fks: [

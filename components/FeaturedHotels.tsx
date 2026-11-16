@@ -17,8 +17,7 @@ const CARD_SHAPE = 'aspect-[5/4] sm:aspect-video';
 const IMAGE_SIZES = '(min-width: 1280px) 600px, (min-width: 640px) 50vw, 100vw';
 
 /**
- * Homepage grid of the stays a super admin featured (admin Hotels list → Featured; best-rated
- * active stays until any is), as full-photo cards, at most FEATURED_STAYS_LIMIT. Only the featured
+ * Homepage grid of the stays a super admin featured (admin Hotels list → Featured), as full-photo cards, at most FEATURED_STAYS_LIMIT. Only the featured
  * stays of the city in the search box (by request; DEFAULT_DESTINATION until one is picked).
  * Hidden when that city has none. Two a row from `sm` (by request); with an odd count, an "explore all stays" card
  * fills the last row's empty slot.

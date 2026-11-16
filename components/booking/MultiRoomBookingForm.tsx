@@ -72,6 +72,8 @@ interface Hotel {
   cancellation_policy?: string | null
   id: string
   slug?: string
+  /** The hotel's own room GST percentage (admin Legal tab); the price slabs apply without it */
+  gst_rate?: number | null
   name: string
   address_line_1: string
   city: string
@@ -286,9 +288,9 @@ export function MultiRoomBookingForm({
     0
   )
 
-  // Per-room-type GST (slab determined by each room's base_price, not the total)
+  // Per-room-type GST: the hotel's own percentage when set, else the slab of each room's base_price
   const roomGstTotal = selectionPricing.reduce(
-    (sum, s) => sum + s.subtotal * getRoomGstRate(s.room.base_price),
+    (sum, s) => sum + s.subtotal * getRoomGstRate(s.room.base_price, hotel.gst_rate),
     0
   )
   const mealGstAmount = mealPlanTotal * MEAL_GST_RATE
@@ -341,7 +343,7 @@ export function MultiRoomBookingForm({
   useEffect(() => {
     if (!hotel.slug) return
     setCart({
-      hotel: { id: hotel.id, slug: hotel.slug, name: hotel.name },
+      hotel: { id: hotel.id, slug: hotel.slug, name: hotel.name, gstRate: hotel.gst_rate },
       rooms: cartRooms,
       checkIn: checkInStr || undefined,
       checkOut: checkOutStr || undefined,

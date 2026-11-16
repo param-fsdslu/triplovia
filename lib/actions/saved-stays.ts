@@ -224,7 +224,7 @@ export async function getSavedStays(): Promise<SavedStaySummary[]> {
         city: hotel.city,
         imageUrl: photo?.image_url ?? null,
         roomLines: roomLines.map(({ roomId, name, qty }) => ({ roomId, name, qty })),
-        nightlyPrice: roomLines.reduce((sum, { price, qty }) => sum + getInclusivePrice(price) * qty, 0),
+        nightlyPrice: roomLines.reduce((sum, { price, qty }) => sum + getInclusivePrice(price, hotel.gst_rate) * qty, 0),
       },
     ]
   })

@@ -30,11 +30,12 @@ import {
   ChevronDown,
   ChevronUp,
   ZoomIn,
-  ArrowRight,
+  Check,
+  Plus,
   Rotate3d,
 } from '@/components/icons';
 import { cn, formatCurrency } from '@/lib/utils';
-import { partyNightlyPrice, roomsForParty, type Party } from '@/lib/utils/occupancy';
+import { partyNightlyPrice, partyStayPrice, roomsForParty, type Party } from '@/lib/utils/occupancy';
 import { RoomImageGallery } from './RoomImageGallery';
 import { getAmenityIcon } from '@/lib/utils/amenityIcons';
 
@@ -110,11 +111,15 @@ interface RoomComparisonProps {
   rooms: RoomType[];
   /** The guests and rooms picked up front (search box / StayGuestsPicker) */
   party: Party;
-  /** Book this room type: the rooms the party needs, straight to the review page */
+  /** Nights of the picked stay; 0 without dates (then a night's price shows) */
+  nights?: number;
+  /** The room type already added to checkout: its button reads "Added" */
+  addedRoomId?: string;
+  /** Add this room type (the rooms the party needs) to checkout; again on the added one takes it out */
   onSelectRoom: (roomId: string, rooms: number) => void;
 }
 
-export function RoomComparison({ rooms, party, onSelectRoom }: RoomComparisonProps) {
+export function RoomComparison({ rooms, party, nights = 0, addedRoomId, onSelectRoom }: RoomComparisonProps) {
   const [expandedRooms, setExpandedRooms] = useState<Set<string>>(new Set());
   const [selectedForCompare, setSelectedForCompare] = useState<Set<string>>(new Set());
   const [showCompareDialog, setShowCompareDialog] = useState(false);
@@ -169,35 +174,41 @@ export function RoomComparison({ rooms, party, onSelectRoom }: RoomComparisonPro
   /** Select (the rooms this party needs), or why it can't be booked: the same on the cards and in the comparison */
   const selectControl = (room: RoomType, fullWidth = false) => {
     const quote = quoteOf(room);
+    const isAdded = !quote.error && room.id === addedRoomId;
     const label = quote.error
       ? quote.error === 'Sold out'
         ? 'Sold out'
         : 'Not available'
-      : quote.rooms > 1
-        ? `Select ${quote.rooms} rooms`
-        : 'Select room';
+      : isAdded
+        ? 'Added'
+        : 'Add to checkout';
     return (
       <Button
         onClick={() => onSelectRoom(room.id, quote.rooms)}
         disabled={!!quote.error}
-        className={cn('gap-2 rounded-md px-5', fullWidth && 'w-full')}
+        variant={isAdded ? 'outline' : 'default'}
+        aria-pressed={quote.error ? undefined : isAdded}
+        title={isAdded ? 'Remove from checkout' : undefined}
+        className={cn('gap-2 rounded-md px-5', isAdded && 'border-primary text-primary', fullWidth && 'w-full')}
       >
+        {isAdded && <Check className="w-4 h-4" />}
         {label}
-        {!quote.error && <ArrowRight className="w-4 h-4" />}
+        {!quote.error && !isAdded && <Plus className="w-4 h-4" />}
       </Button>
     );
   };
 
-  /** A night for the rooms this party needs, incl. taxes & fees and extra beds */
+  /** The whole stay (a night without dates) for the rooms this party needs, incl. taxes & fees and extra beds */
   const priceBlock = (room: RoomType, large = true) => {
     const quote = quoteOf(room);
+    const stay = nights > 0;
     return (
       <div className="space-y-0.5">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <span className={cn('font-bold text-primary', large ? 'text-3xl' : 'text-xl')}>
-            {formatCurrency(quote.price.total)}
+            {formatCurrency(partyStayPrice(room, quote.rooms, party, nights))}
           </span>
-          <span className="text-sm text-muted-foreground">/ night</span>
+          <span className="text-sm text-muted-foreground">{stay ? `for ${plural(nights, 'night')}` : '/ night'}</span>
           {large && room.current_price != null && room.current_price !== room.base_price && (
             <Badge variant="outline" className="rounded-md text-[10px]">For selected dates</Badge>
           )}
@@ -207,7 +218,8 @@ export function RoomComparison({ rooms, party, onSelectRoom }: RoomComparisonPro
         </p>
         {quote.price.extraBeds > 0 && (
           <p className="text-xs text-muted-foreground">
-            Incl. {formatCurrency(quote.price.extraBeds)} for {plural(quote.price.extraGuests, 'extra guest')} (extra bed / child rate)
+            Incl. {formatCurrency(stay ? quote.price.extraBeds * nights : quote.price.extraBeds)} for{' '}
+            {plural(quote.price.extraGuests, 'extra guest')} (extra bed / child rate)
           </p>
         )}
         {quote.error && quote.error !== 'Sold out' && (
@@ -220,7 +232,7 @@ export function RoomComparison({ rooms, party, onSelectRoom }: RoomComparisonPro
   // Comparison rows; a row every picked room leaves empty is left out
   const compareRows: { label: string; render: (room: RoomType) => ReactNode }[] = [
     {
-      label: 'Price per night',
+      label: nights > 0 ? `Price for ${plural(nights, 'night')}` : 'Price per night',
       render: (room) => priceBlock(room, false),
     },
     {
@@ -295,7 +307,7 @@ export function RoomComparison({ rooms, party, onSelectRoom }: RoomComparisonPro
         <div>
           <h2 className="text-xl font-bold text-foreground">Available Rooms & Prices</h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Prices for {partyLabel(party)}, with the rooms each type needs
+            {nights > 0 ? `Total for ${plural(nights, 'night')}` : 'Prices'} for {partyLabel(party)}, with the rooms each type needs
           </p>
         </div>
         <p className="text-sm text-muted-foreground">

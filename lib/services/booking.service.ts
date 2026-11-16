@@ -50,12 +50,14 @@ export class BookingService {
     numRooms: number;
     mealPlanTotal?: number;
     discountAmount?: number;
+    /** The hotel's own room GST percentage (hotels.gst_rate); the slabs apply without it */
+    hotelGstPercent?: unknown;
   }) {
     const baseSubtotal = params.pricePerNight * params.totalNights * params.numRooms;
     const mealPlanTotal = params.mealPlanTotal || 0;
     const discountAmount = params.discountAmount || 0;
 
-    const tax = calculateBookingTax(params.pricePerNight, baseSubtotal, mealPlanTotal);
+    const tax = calculateBookingTax(params.pricePerNight, baseSubtotal, mealPlanTotal, params.hotelGstPercent);
 
     return {
       subtotal: baseSubtotal,
@@ -131,10 +133,14 @@ export class BookingService {
       bookingData.checkOutDate
     );
 
+    // The hotel's own GST percentage (Legal tab), when it has set one
+    const { data: hotelTax } = await db.from('hotels').select('gst_rate').eq('id', bookingData.hotelId).maybeSingle();
+
     const totals = this.calculateTotals({
       pricePerNight: roomType.base_price,
       totalNights,
       numRooms: bookingData.numRooms,
+      hotelGstPercent: hotelTax?.gst_rate,
     });
 
     const policySnapshot = await snapshotHotelPolicy(bookingData.hotelId);

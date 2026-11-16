@@ -23,8 +23,6 @@ export function invoiceFileName(invoiceNumber: string): string {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 const num = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0)
-/** Room GST slabs used by getRoomGstRate */
-const ROOM_GST_SLABS = [0, 0.05, 0.18]
 
 export interface InvoiceBookingAmounts {
   subtotal?: number | string | null
@@ -75,9 +73,8 @@ export function invoiceBreakdown(
   const roomGst = round2(taxAmount - mealGst)
   const roomRate =
     roomSubtotal > 0
-      ? ROOM_GST_SLABS.reduce((best, slab) =>
-          Math.abs(slab - roomGst / roomSubtotal) < Math.abs(best - roomGst / roomSubtotal) ? slab : best
-        )
+      ? // The rate that was charged (a price slab, or the hotel's own percentage), to 0.1%
+        Math.round((roomGst / roomSubtotal) * 1000) / 1000
       : 0
 
   const lines: InvoiceLine[] = [

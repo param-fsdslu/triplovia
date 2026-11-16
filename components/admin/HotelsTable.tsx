@@ -184,7 +184,7 @@ export function HotelsTable({ hotels, pagination, featured }: HotelsTableProps) 
             Featured on the homepage: {featured.count} of {featured.limit}.
           </span>{' '}
           Only active stays show there.
-          {featured.count === 0 && ' Until you feature one, the homepage shows the best-rated active stays.'}
+          {featured.count === 0 && ' The Featured stays section is hidden until an active stay is featured.'}
           {featuredFull && ' Turn one off to feature another.'}
         </p>
       )}

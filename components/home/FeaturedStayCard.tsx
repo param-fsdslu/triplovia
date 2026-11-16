@@ -23,6 +23,8 @@ export interface FeaturedStay {
   avg_rating?: number
   review_count?: number
   starting_price?: number
+  /** The hotel's own room GST percentage, when it has one */
+  gst_rate?: number | null
   /** A super admin featured it: shows the gold "Featured" corner ribbon */
   is_featured?: boolean | null
   hotel_images?: { image_url: string; alt_text?: string | null; is_primary?: boolean; display_order?: number }[]
@@ -146,7 +148,7 @@ export function FeaturedStayCard({
               <span className="whitespace-nowrap">
                 <span className="text-xs text-white/70">from </span>
                 <span className="font-heading text-base font-extrabold text-white">
-                  {formatCurrency(getInclusivePrice(hotel.starting_price))}
+                  {formatCurrency(getInclusivePrice(hotel.starting_price, hotel.gst_rate))}
                 </span>
                 <span className="text-xs text-white/70"> / night</span>
               </span>

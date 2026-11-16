@@ -10,7 +10,7 @@
 import Image from 'next/image'
 import { ArrowRight, BedDouble, Users } from '@/components/icons'
 import { cn, formatCurrency } from '@/lib/utils'
-import { partyNightlyPrice, roomsForParty, type Party } from '@/lib/utils/occupancy'
+import { partyStayPrice, roomsForParty, type Party } from '@/lib/utils/occupancy'
 import { StayDatesPicker } from './StayDatesPicker'
 import { StayGuestsPicker } from './StayGuestsPicker'
 
@@ -52,6 +52,10 @@ interface RoomAvailabilityCardProps {
   rooms: AvailabilityRoom[]
   /** The guests and rooms picked up front */
   party: Party
+  /** Nights of the picked stay; 0 without dates (then a night's price shows) */
+  nights?: number
+  /** The hotel's slug: the dates calendar marks its festival / weekend prices and sold-out days */
+  slug?: string
   /** e.g. "Sat 17 Oct – Sun 18 Oct · 2 guests"; undefined when no dates were searched */
   stayLabel?: string
   onSelectRoom: (roomId: string) => void
@@ -62,7 +66,7 @@ interface RoomAvailabilityCardProps {
 /** A picker as a row of the shared box: no border of its own */
 const PICKER_ROW = 'rounded-none border-0 py-2.5 hover:bg-mint/40'
 
-export function RoomAvailabilityCard({ rooms, party, stayLabel, onSelectRoom, onViewAll, className }: RoomAvailabilityCardProps) {
+export function RoomAvailabilityCard({ rooms, party, nights = 0, slug, stayLabel, onSelectRoom, onViewAll, className }: RoomAvailabilityCardProps) {
   const openCount = rooms.filter((room) => !availability(room, party).soldOut).length
   const hiddenOnDesktop = Math.max(rooms.length - DESKTOP_CARDS, 0)
 
@@ -72,7 +76,7 @@ export function RoomAvailabilityCard({ rooms, party, stayLabel, onSelectRoom, on
         <div>
           <h2 className="font-heading text-lg font-bold leading-tight text-foreground">Availability</h2>
           <p className="text-xs text-muted-foreground">
-            {stayLabel ? 'Prices for your dates and group' : 'Nightly prices for your group'}
+            {stayLabel && nights > 0 ? 'Total prices for your dates and group' : 'Nightly prices for your group'}
           </p>
         </div>
         {/* Plain bold text, no pill (by request) */}
@@ -84,7 +88,7 @@ export function RoomAvailabilityCard({ rooms, party, stayLabel, onSelectRoom, on
       {/* Dates and guests as two rows of one box. Picking dates reloads the prices and availability
           below; the party sets the rooms each type needs */}
       <div className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
-        <StayDatesPicker className={PICKER_ROW} />
+        <StayDatesPicker className={PICKER_ROW} slug={slug} />
         <StayGuestsPicker className={PICKER_ROW} />
       </div>
 
@@ -94,7 +98,6 @@ export function RoomAvailabilityCard({ rooms, party, stayLabel, onSelectRoom, on
           const status = availability(room, party)
           const photo = room.room_type_images?.[0]
           const roomsNeeded = roomsForParty(room, party).rooms
-          const price = partyNightlyPrice(room, roomsNeeded, party)
           return (
             <article
               key={room.id}
@@ -141,8 +144,13 @@ export function RoomAvailabilityCard({ rooms, party, stayLabel, onSelectRoom, on
                 <h3 className="text-xl font-extrabold leading-tight tracking-tight text-balance">{room.name}</h3>
                 <div className="mt-2 flex items-end justify-between gap-3">
                   <p className="leading-tight">
-                    <span className="font-heading text-2xl font-extrabold">{formatCurrency(price.total)}</span>
-                    <span className="ml-1 text-xs text-white/75">/ night</span>
+                    {/* The whole stay's price once dates are picked, else a night's */}
+                    <span className="font-heading text-2xl font-extrabold">
+                      {formatCurrency(partyStayPrice(room, roomsNeeded, party, nights))}
+                    </span>
+                    <span className="ml-1 text-xs text-white/75">
+                      {nights > 0 ? `for ${nights} ${nights === 1 ? 'night' : 'nights'}` : '/ night'}
+                    </span>
                     <span className="block text-[10px] text-white/65">
                       {roomsNeeded} {roomsNeeded === 1 ? 'room' : 'rooms'} · incl. taxes &amp; fees
                     </span>

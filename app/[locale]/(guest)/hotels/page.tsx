@@ -56,6 +56,7 @@ export default async function HotelsPage({ searchParams }: SearchParams) {
       country,
       location_rating,
       nearby_places,
+      gst_rate,
       hotel_images!hotel_images_hotel_id_fkey(
         id,
         image_url,
@@ -141,13 +142,14 @@ export default async function HotelsPage({ searchParams }: SearchParams) {
       : [new Map<string, number>(), new Map<string, number>()]
 
   /** The cheapest room type that takes the group: its rooms, a night's price, and the stay's total */
-  const partyQuote = (roomTypes: any[]) => {
+  const partyQuote = (roomTypes: any[], hotelGstPercent?: number | null) => {
     const quotes = roomTypes.flatMap((rt: any) => {
       if (rt.status !== 'available' || (hasPriceFilter && !inPriceRange(rt.base_price))) return []
       const room = {
         ...rt,
         num_available_rooms: roomsLeft.get(rt.id) ?? rt.num_available_rooms,
         current_price: datePrices.get(rt.id),
+        gst_rate: hotelGstPercent,
       }
       const fit = roomsForParty(room, party)
       if (fit.error) return []
@@ -176,7 +178,7 @@ export default async function HotelsPage({ searchParams }: SearchParams) {
         }
       }
 
-      const quote = partyQuote(hotel.room_types ?? [])
+      const quote = partyQuote(hotel.room_types ?? [], hotel.gst_rate)
 
       const approvedReviews = (hotel.reviews || []).filter(
         (r: any) => r.status === 'approved'

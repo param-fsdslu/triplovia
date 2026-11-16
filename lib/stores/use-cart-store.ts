@@ -15,6 +15,8 @@ export interface CartHotel {
   id: string
   slug: string
   name: string
+  /** The hotel's own room GST percentage (hotels.gst_rate), for the cart bar's price */
+  gstRate?: number | null
 }
 
 export interface CartRoom {

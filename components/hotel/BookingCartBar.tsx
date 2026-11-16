@@ -5,7 +5,7 @@
  * (every page but the hotel, review and payment pages), with the hotel's name. The summary goes
  * back to the hotel's rooms, the button to checkout. Small 6px corners, not pills, by request.
  */
-import { ArrowRight, BedDouble, CloudCheck, X } from '@/components/icons'
+import { ArrowRight, BedDouble, CloudCheck, Loader2, X } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { formatCurrency, getInclusivePrice } from '@/lib/utils'
 
@@ -14,6 +14,8 @@ interface CartRoom {
   name: string
   base_price: number
   current_price?: number
+  /** The hotel's own room GST percentage, when it has one */
+  gst_rate?: number | null
 }
 
 interface BookingCartBarProps {
@@ -26,12 +28,18 @@ interface BookingCartBarProps {
   savedToAccount?: boolean
   /** Shown off the hotel page, where the bar has to say which hotel the rooms are at */
   hotelName?: string
+  /** The stay's price when the caller knows it (hotel page: whole stay incl. extra guests); else a night's is worked out */
+  total?: number
+  /** Beside `total`, e.g. "for 3 nights" */
+  totalLabel?: string
+  /** The review page is opening: the checkout button shows a spinner and waits */
+  checkingOut?: boolean
   onEdit: () => void
   onClear: () => void
   onCheckout: () => void
 }
 
-export function BookingCartBar({ rooms, cart, staySummary, savedToAccount, hotelName, onEdit, onClear, onCheckout }: BookingCartBarProps) {
+export function BookingCartBar({ rooms, cart, staySummary, savedToAccount, hotelName, total, totalLabel, checkingOut, onEdit, onClear, onCheckout }: BookingCartBarProps) {
   const lines = Array.from(cart.entries()).flatMap(([roomId, qty]) => {
     const room = rooms.find((r) => r.id === roomId)
     return room ? [{ room, qty }] : []
@@ -39,10 +47,10 @@ export function BookingCartBar({ rooms, cart, staySummary, savedToAccount, hotel
   if (lines.length === 0) return null
 
   const roomCount = lines.reduce((sum, { qty }) => sum + qty, 0)
-  const nightlyTotal = lines.reduce(
-    (sum, { room, qty }) => sum + getInclusivePrice(room.current_price ?? room.base_price) * qty,
-    0
-  )
+  const nightlyTotal =
+    total ??
+    lines.reduce((sum, { room, qty }) => sum + getInclusivePrice(room.current_price ?? room.base_price, room.gst_rate) * qty, 0)
+  const priceLabel = total != null && totalLabel ? totalLabel : '/ night'
   const roomsLabel = `${roomCount} ${roomCount === 1 ? 'room' : 'rooms'}`
   const itemsLabel = lines.map(({ room, qty }) => `${room.name} × ${qty}`).join(', ')
 
@@ -69,7 +77,7 @@ export function BookingCartBar({ rooms, cart, staySummary, savedToAccount, hotel
             {/* Phones lead with the price; desktop shows it beside the button */}
             <span className="block font-heading text-lg font-extrabold leading-tight text-foreground lg:hidden">
               {formatCurrency(nightlyTotal)}
-              <span className="ml-1 font-sans text-xs font-medium text-muted-foreground">/ night</span>
+              <span className="ml-1 font-sans text-xs font-medium text-muted-foreground">{priceLabel}</span>
             </span>
             <span className="hidden truncate text-sm font-semibold text-foreground lg:block">
               {hotelName ? `${roomsLabel} at ${hotelName}` : `${roomsLabel} added to your booking`}
@@ -94,7 +102,7 @@ export function BookingCartBar({ rooms, cart, staySummary, savedToAccount, hotel
         <div className="hidden shrink-0 text-right lg:block">
           <p className="font-heading text-xl font-extrabold leading-tight text-foreground">
             {formatCurrency(nightlyTotal)}
-            <span className="ml-1 font-sans text-xs font-medium text-muted-foreground">/ night</span>
+            <span className="ml-1 font-sans text-xs font-medium text-muted-foreground">{priceLabel}</span>
           </p>
           <p className="text-xs text-muted-foreground">incl. taxes &amp; fees</p>
         </div>
@@ -113,10 +121,26 @@ export function BookingCartBar({ rooms, cart, staySummary, savedToAccount, hotel
           <Button type="button" variant="ghost" onClick={onClear} className="hidden rounded-md text-muted-foreground lg:inline-flex">
             Clear
           </Button>
-          <Button type="button" onClick={onCheckout} className="h-11 gap-2 rounded-md px-5 font-bold sm:px-6">
-            <span className="sm:hidden">Book now</span>
-            <span className="hidden sm:inline">Proceed to checkout</span>
-            <ArrowRight className="h-4 w-4" />
+          <Button
+            type="button"
+            onClick={onCheckout}
+            disabled={checkingOut}
+            aria-busy={checkingOut || undefined}
+            className="h-11 gap-2 rounded-md px-5 font-bold disabled:opacity-90 sm:px-6"
+          >
+            {checkingOut ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="sm:hidden">Opening…</span>
+                <span className="hidden sm:inline">Opening checkout…</span>
+              </>
+            ) : (
+              <>
+                <span className="sm:hidden">Book now</span>
+                <span className="hidden sm:inline">Proceed to checkout</span>
+                <ArrowRight className="h-4 w-4" />
+              </>
+            )}
           </Button>
         </div>
       </div>

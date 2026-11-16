@@ -28,8 +28,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from '@/i18n/routing';
 import { useSearchStore } from '@/lib/stores/use-search-store';
-import { format } from 'date-fns';
-import { Fragment, useEffect, useState, useRef, useCallback } from 'react';
+import { differenceInCalendarDays, format } from 'date-fns';
+import { Fragment, useEffect, useState, useRef, useCallback, useTransition } from 'react';
 import {
   MapPin,
   Star,
@@ -48,8 +48,16 @@ import { NearbyPlaces } from './NearbyPlaces';
 import { nearestPlaces } from '@/lib/utils/nearby-places';
 import { Footer } from '@/components/Footer';
 import { cn, formatCurrency } from '@/lib/utils';
-import { applyCartStay, upcomingCartDates, useCartStore } from '@/lib/stores/use-cart-store';
-import { childAgesParam, partyNightlyPrice, roomsForParty, type Party } from '@/lib/utils/occupancy';
+import {
+  applyCartStay,
+  leaveEmptyCart,
+  upcomingCartDates,
+  useCartHydration,
+  useCartStore,
+  type CartStateData,
+} from '@/lib/stores/use-cart-store';
+import { BookingCartBar } from './BookingCartBar';
+import { childAgesParam, partyStayPrice, roomsForParty, type Party } from '@/lib/utils/occupancy';
 
 interface HotelDetailsClientProps {
   slug: string;
@@ -67,6 +75,25 @@ function parseReviewImageUrls(value: unknown): string[] {
     }
   }
   return [];
+}
+
+/** One room type × the rooms the group needs, with the stay picked on the hotel page, as the booking cart keeps it */
+function stayCart(
+  hotel: { id: string; slug: string; name: string; gst_rate?: number | null },
+  room: { id: string; name: string; base_price: number; current_price?: number },
+  qty: number,
+  stay: { checkIn: Date | null | undefined; checkOut: Date | null | undefined; adults: number; children: number; childAges: Array<number | null>; pets: boolean }
+): CartStateData {
+  return {
+    hotel: { id: hotel.id, slug: hotel.slug, name: hotel.name, gstRate: hotel.gst_rate },
+    rooms: [{ id: room.id, name: room.name, qty, price: room.current_price ?? room.base_price }],
+    checkIn: stay.checkIn ? format(stay.checkIn, 'yyyy-MM-dd') : undefined,
+    checkOut: stay.checkOut ? format(stay.checkOut, 'yyyy-MM-dd') : undefined,
+    adults: stay.adults,
+    children: stay.children,
+    childAges: stay.childAges,
+    pets: stay.pets,
+  };
 }
 
 export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
@@ -111,6 +138,27 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
     const kept = useCartStore.getState();
     if (kept.hotel?.slug === slug && upcomingCartDates(kept) && !useSearchStore.getState().checkIn) applyCartStay();
   }, [slug]);
+
+  // "Add to checkout": the room type added here sits in the booking cart (one room type at a time)
+  // and BookingCartBar at the bottom offers "Proceed to checkout"
+  const cartHydrated = useCartHydration();
+  // Pending until the review page is on screen: "Proceed to checkout" shows a spinner meanwhile
+  const [checkingOut, startCheckout] = useTransition();
+  const cartHotelId = useCartStore((s) => s.hotel?.id);
+  const cartRoomId = useCartStore((s) => s.rooms[0]?.id);
+
+  // The added room follows the dates and guests picked afterwards, so the cart bar on other pages
+  // and its checkout link carry the stay as it is now
+  useEffect(() => {
+    const cart = useCartStore.getState();
+    if (!hotel || cart.hotel?.id !== hotel.id || !cart.rooms[0]) return;
+    const room = (hotel.room_types ?? []).find((r: any) => r.id === cart.rooms[0].id);
+    if (!room) return;
+    const stay = { adults: searchAdults, children: searchChildren, rooms: searchRooms, childAges: searchChildAges };
+    const fit = roomsForParty(room, stay);
+    if (fit.error) return;
+    cart.setCart(stayCart(hotel, room, fit.rooms, { ...stay, checkIn: searchCheckIn, checkOut: searchCheckOut, pets: searchPets }));
+  }, [hotel, searchCheckIn, searchCheckOut, searchAdults, searchChildren, searchRooms, searchChildAges, searchPets]);
 
   // Phones: the bottom "Select rooms" bar hides while the rooms list is on screen
   const [roomsInView, setRoomsInView] = useState(false);
@@ -190,9 +238,12 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
   }
 
   // Cheapest stay for this party (the rooms each type needs, extra beds, the dates' pricing), all-inclusive
+  // Nights of the picked stay (0 without dates): prices show the whole stay's total, not a night's
+  const stayNights =
+    searchCheckIn && searchCheckOut ? Math.max(0, differenceInCalendarDays(searchCheckOut, searchCheckIn)) : 0;
   const partyPrices = (hotel.room_types ?? []).flatMap((room: any) => {
     const fit = roomsForParty(room, party);
-    return fit.error || room.status !== 'available' ? [] : [partyNightlyPrice(room, fit.rooms, party).total];
+    return fit.error || room.status !== 'available' ? [] : [partyStayPrice(room, fit.rooms, party, stayNights)];
   });
   const startingPrice = partyPrices.length ? Math.min(...partyPrices) : undefined;
   // Every 360° photo of the hotel (its own, then each room's), played inside the photo viewer
@@ -234,6 +285,38 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
     if (ages) params.set('ages', ages);
     if (searchPets) params.set('pets', '1');
     router.push(`/hotels/${slug}/book?${params.toString()}`);
+  };
+
+  // The room type added to checkout, while this group can still book it
+  const addedRoomType =
+    cartHydrated && cartHotelId === hotel.id
+      ? (hotel.room_types ?? []).find((room: any) => room.id === cartRoomId)
+      : undefined;
+  const addedFit = addedRoomType ? roomsForParty(addedRoomType, party) : undefined;
+  const added =
+    addedRoomType && addedFit && !addedFit.error && addedRoomType.status === 'available'
+      ? { room: addedRoomType, rooms: addedFit.rooms }
+      : undefined;
+
+  // Add to checkout: keeps the room type in the cart (taking the place of the one added before);
+  // pressing it again on the added room takes it out
+  const addToCheckout = (roomId: string, rooms: number) => {
+    if (added?.room.id === roomId) {
+      leaveEmptyCart(hotel.id, true);
+      return;
+    }
+    const room = (hotel.room_types ?? []).find((r: any) => r.id === roomId);
+    if (!room) return;
+    useCartStore.getState().setCart(
+      stayCart(hotel, room, rooms, {
+        checkIn: searchCheckIn,
+        checkOut: searchCheckOut,
+        adults: searchAdults,
+        children: searchChildren,
+        childAges: searchChildAges,
+        pets: searchPets,
+      })
+    );
   };
 
   return (
@@ -343,6 +426,8 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
               className="lg:col-start-2"
               rooms={hotel.room_types}
               party={party}
+              nights={stayNights}
+              slug={slug}
               stayLabel={stayLabel}
               onSelectRoom={(roomId) => scrollToSection(`room-${roomId}`)}
               onViewAll={() => scrollToSection('rooms')}
@@ -453,7 +538,9 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
                 <RoomComparison
                   rooms={hotel.room_types}
                   party={party}
-                  onSelectRoom={selectRoom}
+                  nights={stayNights}
+                  addedRoomId={added?.room.id}
+                  onSelectRoom={addToCheckout}
                 />
               )}
             </div>
@@ -705,13 +792,28 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
       <SimilarStays hotelId={hotel.id} city={hotel.city} />
 
       {/* The bottom padding keeps the footer clear of the phones' Select rooms bar */}
-      <Footer className="pb-20 lg:pb-0" />
+      <Footer className={added ? 'pb-20' : 'pb-20 lg:pb-0'} />
+
+      {/* A room was added to checkout: its total and "Proceed to checkout", on every screen size */}
+      {added && (
+        <BookingCartBar
+          rooms={[added.room]}
+          cart={new Map([[added.room.id, added.rooms]])}
+          staySummary={stayLabel}
+          total={partyStayPrice(added.room, added.rooms, party, stayNights)}
+          totalLabel={stayNights > 0 ? `for ${stayNights} ${stayNights === 1 ? 'night' : 'nights'}` : '/ night'}
+          onEdit={() => scrollToSection('rooms')}
+          onClear={() => leaveEmptyCart(hotel.id, true)}
+          checkingOut={checkingOut}
+          onCheckout={() => startCheckout(() => selectRoom(added.room.id, added.rooms))}
+        />
+      )}
 
       {/* Phones / tablets: the party's cheapest stay + Select rooms always at hand (hidden over the rooms list) */}
       <div
         className={cn(
           'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md transition-transform duration-300 lg:hidden',
-          roomsInView ? 'translate-y-full' : 'translate-y-0'
+          roomsInView || added ? 'translate-y-full' : 'translate-y-0'
         )}
       >
         <div className="page-container flex items-center justify-between gap-3 py-3">
@@ -719,7 +821,9 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
             {startingPrice ? (
               <p className="font-heading text-lg font-extrabold leading-tight text-foreground">
                 {formatCurrency(startingPrice)}
-                <span className="ml-1 font-sans text-xs font-medium text-muted-foreground">/ night</span>
+                <span className="ml-1 font-sans text-xs font-medium text-muted-foreground">
+                  {stayNights > 0 ? `for ${stayNights} ${stayNights === 1 ? 'night' : 'nights'}` : '/ night'}
+                </span>
               </p>
             ) : null}
             <p className="truncate text-xs text-muted-foreground">{staySummary}</p>
