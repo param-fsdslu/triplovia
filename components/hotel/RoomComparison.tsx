@@ -6,14 +6,15 @@
  * here use small 6px corners (`rounded-md`), not pills, by request.
  *
  * MakeMyTrip-style booking: the party (adults, children, rooms) is picked up front, and each room
- * type shows how many of its rooms that party needs and their nightly price with extra beds
- * (lib/utils/occupancy.ts). Select goes straight to the review page with those rooms.
+ * type shows how many of its rooms that party needs and their price with extra beds
+ * (lib/utils/occupancy.ts). Room types can be mixed in one booking (a couple room + a family room
+ * for 5): Add puts a type in the cart (the rooms the guests still without a place need), and − / +
+ * change its rooms; the cart bar waits until every guest has a place.
  */
 import { useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
@@ -25,17 +26,24 @@ import {
 import {
   Users,
   Bed,
-  Maximize2,
   X,
   ChevronDown,
   ChevronUp,
   ZoomIn,
-  Check,
+  Minus,
   Plus,
   Rotate3d,
 } from '@/components/icons';
 import { cn, formatCurrency } from '@/lib/utils';
-import { partyNightlyPrice, partyStayPrice, roomsForParty, type Party } from '@/lib/utils/occupancy';
+import {
+  fitGuests,
+  partyNightlyPrice,
+  partyStayPrice,
+  roomsForParty,
+  roomsToAdd,
+  type Party,
+  type RoomGuests,
+} from '@/lib/utils/occupancy';
 import { RoomImageGallery } from './RoomImageGallery';
 import { getAmenityIcon } from '@/lib/utils/amenityIcons';
 
@@ -87,6 +95,8 @@ interface RoomType {
 }
 
 const MAX_COMPARE = 3;
+/** Amenities named on a card; the rest are under "More details" */
+const VISIBLE_AMENITIES = 3;
 
 /** "2 adults, 1 child" (no child places of its own: children take adult places) */
 function guestMix(room: RoomType): string {
@@ -97,7 +107,7 @@ function guestMix(room: RoomType): string {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** "2 adults · 1 child" */
-export function partyLabel(party: Party) {
+export function partyLabel(party: RoomGuests) {
   return [plural(party.adults, 'adult'), party.children > 0 ? plural(party.children, 'child', 'children') : null]
     .filter(Boolean)
     .join(' · ');
@@ -113,13 +123,34 @@ interface RoomComparisonProps {
   party: Party;
   /** Nights of the picked stay; 0 without dates (then a night's price shows) */
   nights?: number;
-  /** The room type already added to checkout: its button reads "Added" */
-  addedRoomId?: string;
-  /** Add this room type (the rooms the party needs) to checkout; again on the added one takes it out */
-  onSelectRoom: (roomId: string, rooms: number) => void;
+  /** Rooms of each type in the booking cart (roomId → rooms) */
+  cart: Map<string, number>;
+  /** The guests (and their children's ages) each room type in the cart takes */
+  cartGuests: Map<string, RoomGuests & { childAges?: Array<number | null> }>;
+  /** The party's guests the rooms in the cart don't take yet (everyone while it's empty) */
+  unplaced: RoomGuests;
+  /** Add this room type to the cart (HotelDetailsClient works out how many of its rooms) */
+  onAddRoom: (roomId: string) => void;
+  /** − / + on a room type in the cart; 0 takes it out */
+  onChangeQty: (roomId: string, qty: number) => void;
 }
 
-export function RoomComparison({ rooms, party, nights = 0, addedRoomId, onSelectRoom }: RoomComparisonProps) {
+/** What a card shows and offers for its room type, with the cart as it is */
+interface RoomView {
+  /** Rooms priced (in the cart, or that Add would add) */
+  rooms: number;
+  /** The guests priced in those rooms */
+  guests: RoomGuests & { childAges?: Array<number | null> };
+  inCart: number;
+  /** Why it can't be added (Sold out / every room needs an adult) */
+  blocked?: string;
+  /** One short line, e.g. "Fits 3 of your 5 guests" (kept to one line so the cards stay the same height) */
+  note?: string;
+  /** Another room of it can go in (− / +) */
+  canAddMore: boolean;
+}
+
+export function RoomComparison({ rooms, party, nights = 0, cart, cartGuests, unplaced, onAddRoom, onChangeQty }: RoomComparisonProps) {
   const [expandedRooms, setExpandedRooms] = useState<Set<string>>(new Set());
   const [selectedForCompare, setSelectedForCompare] = useState<Set<string>>(new Set());
   const [showCompareDialog, setShowCompareDialog] = useState(false);
@@ -171,59 +202,146 @@ export function RoomComparison({ rooms, party, nights = 0, addedRoomId, onSelect
     });
   });
 
-  /** Select (the rooms this party needs), or why it can't be booked: the same on the cards and in the comparison */
-  const selectControl = (room: RoomType, fullWidth = false) => {
+  const cartRooms = Array.from(cart.values()).reduce((sum, qty) => sum + qty, 0);
+  const guestsWithoutRoom = unplaced.adults + unplaced.children;
+  const partyGuests = party.adults + party.children;
+  /** Children's ages for the last `count` children (the ones without a room come last) */
+  const lastAges = (count: number) => (party.childAges ?? []).slice(Math.max(0, party.children - count), party.children);
+
+  const viewOf = (room: RoomType): RoomView => {
+    const left = Math.max(0, room.num_available_rooms ?? 0);
+    const inCart = cart.get(room.id) ?? 0;
+    const canAddMore = inCart < left && cartRooms < party.adults;
+    if (inCart > 0) {
+      return { rooms: inCart, guests: cartGuests.get(room.id) ?? { adults: 1, children: 0 }, inCart, canAddMore };
+    }
     const quote = quoteOf(room);
-    const isAdded = !quote.error && room.id === addedRoomId;
-    const label = quote.error
-      ? quote.error === 'Sold out'
+    if (room.status !== 'available' || left === 0) {
+      return { rooms: quote.rooms, guests: party, inCart, canAddMore, blocked: 'Sold out' };
+    }
+    if (cart.size === 0) {
+      // The whole group in this type, or as many rooms as are left, to mix with another type
+      if (quote.reason === 'adults') return { rooms: quote.rooms, guests: party, inCart, canAddMore, blocked: quote.error };
+      if (!quote.error) return { rooms: quote.rooms, guests: party, inCart, canAddMore };
+      const guests = fitGuests(room, left, party);
+      const placed = guests.adults + guests.children;
+      return {
+        rooms: left,
+        guests: { ...guests, childAges: (party.childAges ?? []).slice(0, guests.children) },
+        inCart,
+        canAddMore,
+        note: `Fits ${placed} of your ${partyGuests} guests`,
+      };
+    }
+    // Beside other rooms: for the guests still without a place, or one more room
+    if (cartRooms >= party.adults) {
+      return { rooms: 1, guests: { adults: 1, children: 0 }, inCart, canAddMore, blocked: 'Every room needs an adult' };
+    }
+    if (guestsWithoutRoom === 0) {
+      return { rooms: 1, guests: { adults: 1, children: 0 }, inCart, canAddMore, note: 'Extra room for your group' };
+    }
+    const add = Math.max(1, roomsToAdd(room, unplaced, left));
+    const guests = fitGuests(room, add, unplaced);
+    const placed = guests.adults + guests.children;
+    return {
+      rooms: add,
+      guests: { ...guests, childAges: lastAges(guests.children) },
+      inCart,
+      canAddMore,
+      note:
+        placed >= guestsWithoutRoom
+          ? `For the other ${guestsWithoutRoom === 1 ? 'guest' : `${guestsWithoutRoom} guests`}`
+          : `Fits ${placed} of the ${guestsWithoutRoom} guests left`,
+    };
+  };
+
+  /** Add (or − / + once it's in the cart), or why it can't be booked: the same on the cards and in the comparison */
+  const selectControl = (room: RoomType, fullWidth = false) => {
+    const view = viewOf(room);
+    if (view.inCart > 0) {
+      return (
+        <div
+          className={cn(
+            'flex h-8 items-center justify-between gap-1 rounded-md border border-primary bg-card',
+            fullWidth ? 'w-full' : 'min-w-36'
+          )}
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => onChangeQty(room.id, view.inCart - 1)}
+            aria-label={view.inCart === 1 ? `Remove ${room.name}` : `One ${room.name} room less`}
+            className="h-8 w-8 rounded-md text-primary hover:bg-mint"
+          >
+            <Minus className="h-4 w-4" />
+          </Button>
+          <span className="text-xs font-bold text-primary" aria-live="polite">
+            {plural(view.inCart, 'room')} added
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => onChangeQty(room.id, view.inCart + 1)}
+            disabled={!view.canAddMore}
+            aria-label={`One more ${room.name} room`}
+            className="h-8 w-8 rounded-md text-primary hover:bg-mint"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+      );
+    }
+    const label = view.blocked
+      ? view.blocked === 'Sold out'
         ? 'Sold out'
         : 'Not available'
-      : isAdded
-        ? 'Added'
-        : 'Add to checkout';
+      : cart.size === 0 && !view.note
+        ? 'Add to checkout'
+        : view.rooms > 1
+          ? `Add ${view.rooms} rooms`
+          : 'Add room';
     return (
       <Button
-        onClick={() => onSelectRoom(room.id, quote.rooms)}
-        disabled={!!quote.error}
-        variant={isAdded ? 'outline' : 'default'}
-        aria-pressed={quote.error ? undefined : isAdded}
-        title={isAdded ? 'Remove from checkout' : undefined}
-        className={cn('gap-2 rounded-md px-5', isAdded && 'border-primary text-primary', fullWidth && 'w-full')}
+        onClick={() => onAddRoom(room.id)}
+        disabled={!!view.blocked}
+        size="sm"
+        className={cn('gap-2 rounded-md px-5', fullWidth && 'w-full')}
       >
-        {isAdded && <Check className="w-4 h-4" />}
         {label}
-        {!quote.error && !isAdded && <Plus className="w-4 h-4" />}
+        {!view.blocked && <Plus className="w-4 h-4" />}
       </Button>
     );
   };
 
-  /** The whole stay (a night without dates) for the rooms this party needs, incl. taxes & fees and extra beds */
+  /** The stay (a night without dates) in the rooms priced, for the guests in them, incl. taxes & fees and extra beds */
   const priceBlock = (room: RoomType, large = true) => {
-    const quote = quoteOf(room);
+    const view = viewOf(room);
+    const price = partyNightlyPrice(room, view.rooms, view.guests);
     const stay = nights > 0;
+    // Like the stay card's price: rooms · nights, the price, then the small print (right-aligned
+    // in the card's price column; the comparison table has no container, so it stays left)
     return (
-      <div className="space-y-0.5">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className={cn('font-bold text-primary', large ? 'text-3xl' : 'text-xl')}>
-            {formatCurrency(partyStayPrice(room, quote.rooms, party, nights))}
-          </span>
-          <span className="text-sm text-muted-foreground">{stay ? `for ${plural(nights, 'night')}` : '/ night'}</span>
-          {large && room.current_price != null && room.current_price !== room.base_price && (
-            <Badge variant="outline" className="rounded-md text-[10px]">For selected dates</Badge>
-          )}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          For {plural(quote.rooms, 'room')} · {partyLabel(party)} · incl. taxes &amp; fees
+      <div className="min-w-0 space-y-0.5 @2xl:text-right">
+        <p className="text-[11px] font-semibold text-primary">
+          {plural(view.rooms, 'room')} · {stay ? plural(nights, 'night') : 'per night'}
         </p>
-        {quote.price.extraBeds > 0 && (
-          <p className="text-xs text-muted-foreground">
-            Incl. {formatCurrency(stay ? quote.price.extraBeds * nights : quote.price.extraBeds)} for{' '}
-            {plural(quote.price.extraGuests, 'extra guest')} (extra bed / child rate)
+        <p className={cn('font-heading font-extrabold leading-tight text-foreground', large ? 'text-2xl' : 'text-xl')}>
+          {formatCurrency(partyStayPrice(room, view.rooms, view.guests, nights))}
+        </p>
+        <p className="text-[11px] text-muted-foreground">
+          {partyLabel(view.guests)} · incl. taxes &amp; fees
+        </p>
+        {price.extraBeds > 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            Incl. {formatCurrency(stay ? price.extraBeds * nights : price.extraBeds)} for{' '}
+            {plural(price.extraGuests, 'extra guest')}
           </p>
         )}
-        {quote.error && quote.error !== 'Sold out' && (
-          <p className="text-xs font-medium text-destructive">{quote.error}</p>
+        {view.note && <p className="text-[11px] font-medium text-primary">{view.note}</p>}
+        {view.blocked && view.blocked !== 'Sold out' && (
+          <p className="text-xs font-medium text-destructive">{view.blocked}</p>
         )}
       </div>
     );
@@ -307,7 +425,7 @@ export function RoomComparison({ rooms, party, nights = 0, addedRoomId, onSelect
         <div>
           <h2 className="text-xl font-bold text-foreground">Available Rooms & Prices</h2>
           <p className="text-xs text-muted-foreground mt-1">
-            {nights > 0 ? `Total for ${plural(nights, 'night')}` : 'Prices'} for {partyLabel(party)}, with the rooms each type needs
+            {nights > 0 ? `Total for ${plural(nights, 'night')}` : 'Prices'} for {partyLabel(party)}, with the rooms each type needs · mix room types to fit your group
           </p>
         </div>
         <p className="text-sm text-muted-foreground">
@@ -359,6 +477,23 @@ export function RoomComparison({ rooms, party, nights = 0, addedRoomId, onSelect
           const hasMedia = roomImages.length > 0 || roomPanoramas.length > 0;
           const isLightboxOpen = lightbox?.roomId === room.id;
           const amenities = amenitiesOf(room);
+          const compareBox = (className?: string) => (
+            <label
+              title={compareFull ? `You can compare up to ${MAX_COMPARE} rooms` : undefined}
+              className={cn(
+                'flex shrink-0 select-none items-center gap-1.5 text-xs text-muted-foreground',
+                compareFull ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:text-foreground',
+                className
+              )}
+            >
+              <Checkbox
+                checked={isSelectedForCompare}
+                onCheckedChange={() => toggleCompare(room.id)}
+                disabled={compareFull}
+              />
+              Compare
+            </label>
+          );
 
           return (
             <Card
@@ -370,170 +505,155 @@ export function RoomComparison({ rooms, party, nights = 0, addedRoomId, onSelect
               )}
             >
               <div className="relative">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4">
-                  {/* Room Image */}
-                  <div
-                    className="relative h-48 md:h-full min-h-40 rounded-md overflow-hidden cursor-pointer group"
-                    onClick={() => hasMedia && setLightbox({ roomId: room.id, index: 0 })}
-                  >
-                    {primaryImage ? (
-                      <>
-                        <Image
-                          src={primaryImage.image_url}
-                          alt={primaryImage.alt_text || room.name}
-                          fill
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors duration-200 flex items-center justify-center">
-                          <div className="bg-white/90 rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                            <ZoomIn className="w-5 h-5 text-foreground" />
+                {/* Laid out like the search results' stay card (by request): the photo edge to edge on
+                    the left, name and a few facts in the middle, Compare + price + Add in a column at the
+                    right (under the details when the card is narrow). Light on text (by request): the
+                    description and every amenity are under "More details" */}
+                <div className="@container">
+                  <div className="flex flex-col @xl:flex-row">
+                    {/* Room photo */}
+                    <div
+                      className="group relative aspect-16/7 shrink-0 cursor-pointer overflow-hidden bg-muted sm:aspect-[2/1] @xl:aspect-auto @xl:min-h-[172px] @xl:w-[36%] @2xl:w-[30%]"
+                      onClick={() => hasMedia && setLightbox({ roomId: room.id, index: 0 })}
+                    >
+                      {primaryImage ? (
+                        <>
+                          <Image
+                            src={primaryImage.image_url}
+                            alt={primaryImage.alt_text || room.name}
+                            fill
+                            sizes="(min-width: 1024px) 260px, 100vw"
+                            className="object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors duration-200 flex items-center justify-center">
+                            <div className="bg-white/90 rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                              <ZoomIn className="w-5 h-5 text-foreground" />
+                            </div>
                           </div>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="w-full h-full bg-border flex items-center justify-center">
-                        <Bed className="w-12 h-12 text-muted-foreground" />
-                      </div>
-                    )}
-                    <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
-                      {roomImages.length > 1 && (
-                        <div className="bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-md">
-                          1 / {roomImages.length}
+                        </>
+                      ) : (
+                        <div className="w-full h-full bg-border flex items-center justify-center">
+                          <Bed className="w-12 h-12 text-muted-foreground" />
                         </div>
                       )}
-                      {roomPanoramas.length > 0 && (
+                      <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
+                        {roomImages.length > 1 && (
+                          <div className="bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-md">
+                            1 / {roomImages.length}
+                          </div>
+                        )}
+                        {roomPanoramas.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setLightbox({ roomId: room.id, index: roomImages.length });
+                            }}
+                            aria-label={`${room.name}: 360° view`}
+                            className="flex items-center gap-1 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-black/75"
+                          >
+                            <Rotate3d className="w-3.5 h-3.5" />
+                            360°
+                          </button>
+                        )}
+                      </div>
+                      {/* "Best Value": a gold ribbon tight across the photo's top-left corner (the photo clips its
+                          ends). Its centre sits on the corner's diagonal (34px in, 34px down: 144px wide, 24px
+                          tall), so the words are centred on the visible part with room at both ends */}
+                      {isCheapest && (
+                        <span
+                          className="pointer-events-none absolute -left-[38px] top-[22px] z-10 flex h-6 w-36 -rotate-45 items-center justify-center
+                                     bg-gold bg-linear-to-b from-white/25 to-transparent text-[10px] font-extrabold uppercase leading-none
+                                     tracking-wider text-primary shadow-[0_2px_6px_rgba(0,0,0,0.3)]"
+                        >
+                          Best Value
+                        </span>
+                      )}
+                      {/* Rooms left: top-right corner */}
+                      {room.num_available_rooms <= 3 && (
+                        <span className="pointer-events-none absolute right-2 top-2 z-10 rounded-md bg-destructive px-2 py-1 text-[11px] font-bold leading-none text-white shadow-sm">
+                          Only {room.num_available_rooms} left!
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex min-w-0 flex-1 flex-col @2xl:flex-row">
+                      {/* Name and facts: icon + text rows, no chips (by request) */}
+                      <div className="min-w-0 flex-1 p-3 sm:p-4 @xl:p-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="font-heading text-[17px] font-bold leading-snug text-foreground sm:text-lg">{room.name}</h3>
+                          {compareBox('mt-1')}
+                        </div>
+                        <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                          <Users className="h-3.5 w-3.5 shrink-0 text-primary" />
+                          Up to {room.max_occupancy} guests{room.size_sqm ? ` · ${room.size_sqm} m²` : ''}
+                        </p>
+                        {room.bed_configuration && (
+                          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
+                            <Bed className="h-4 w-4 shrink-0 text-primary" />
+                            {room.bed_configuration}
+                          </p>
+                        )}
+                        {amenities.length > 0 && (
+                          <ul className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                            {amenities.slice(0, VISIBLE_AMENITIES).map((amenity: any) => {
+                              const name = amenity.amenity?.name || 'Amenity';
+                              const Icon = getAmenityIcon(name);
+                              return (
+                                <li key={amenity.id} className="inline-flex items-center gap-1.5">
+                                  <Icon className="h-4 w-4 shrink-0 text-primary" />
+                                  {name}
+                                </li>
+                              );
+                            })}
+                            {amenities.length > VISIBLE_AMENITIES && (
+                              <li className="font-semibold text-primary">+{amenities.length - VISIBLE_AMENITIES} more</li>
+                            )}
+                          </ul>
+                        )}
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setLightbox({ roomId: room.id, index: roomImages.length });
-                          }}
-                          aria-label={`${room.name}: 360° view`}
-                          className="flex items-center gap-1 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-black/75"
-                        >
-                          <Rotate3d className="w-3.5 h-3.5" />
-                          360°
-                        </button>
-                      )}
-                    </div>
-                    {/* "Best Value": a gold ribbon tight across the photo's top-left corner (the photo clips its
-                        ends). Its centre sits on the corner's diagonal (34px in, 34px down: 144px wide, 24px
-                        tall), so the words are centred on the visible part with room at both ends */}
-                    {isCheapest && (
-                      <span
-                        className="pointer-events-none absolute -left-[38px] top-[22px] z-10 flex h-6 w-36 -rotate-45 items-center justify-center
-                                   bg-gold bg-linear-to-b from-white/25 to-transparent text-[10px] font-extrabold uppercase leading-none
-                                   tracking-wider text-primary shadow-[0_2px_6px_rgba(0,0,0,0.3)]"
-                      >
-                        Best Value
-                      </span>
-                    )}
-                    {/* Rooms left: top-right corner */}
-                    {room.num_available_rooms <= 3 && (
-                      <span className="pointer-events-none absolute right-2 top-2 z-10 rounded-md bg-destructive px-2 py-1 text-[11px] font-bold leading-none text-white shadow-sm">
-                        Only {room.num_available_rooms} left!
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Room Details */}
-                  <div className="@container md:col-span-2 min-w-0 space-y-3">
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
-                        <h3 className="text-xl font-bold text-foreground mb-1">{room.name}</h3>
-                        <label
-                          title={compareFull ? `You can compare up to ${MAX_COMPARE} rooms` : undefined}
-                          className={cn(
-                            'mt-1 flex shrink-0 select-none items-center gap-2 text-sm text-muted-foreground',
-                            compareFull ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:text-foreground'
-                          )}
-                        >
-                          <Checkbox
-                            checked={isSelectedForCompare}
-                            onCheckedChange={() => toggleCompare(room.id)}
-                            disabled={compareFull}
-                          />
-                          Compare
-                        </label>
-                      </div>
-                      {room.description && (
-                        <p className="text-sm text-muted-foreground line-clamp-2">{room.description}</p>
-                      )}
-                    </div>
-
-                    {/* Room facts, then its first amenities: icon + text in rows, no chips (by request) */}
-                    <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-foreground/80">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Users className="h-4 w-4 shrink-0 text-primary" />
-                        Up to {room.max_occupancy} guests ({guestMix(room)})
-                      </span>
-                      {room.bed_configuration && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <Bed className="h-4 w-4 shrink-0 text-primary" />
-                          {room.bed_configuration}
-                        </span>
-                      )}
-                      {room.size_sqm && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <Maximize2 className="h-4 w-4 shrink-0 text-primary" />
-                          {room.size_sqm} m²
-                        </span>
-                      )}
-                    </div>
-
-                    {amenities.length > 0 && (
-                      <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-muted-foreground">
-                        {amenities.slice(0, 4).map((amenity: any) => {
-                          const name = amenity.amenity?.name || 'Amenity';
-                          const Icon = getAmenityIcon(name);
-                          return (
-                            <li key={amenity.id} className="inline-flex items-center gap-1.5">
-                              <Icon className="h-[18px] w-[18px] shrink-0 text-primary" />
-                              {name}
-                            </li>
-                          );
-                        })}
-                        {amenities.length > 4 && (
-                          <li>
-                            <button
-                              type="button"
-                              onClick={() => toggleExpand(room.id)}
-                              className="font-semibold text-primary hover:underline"
-                            >
-                              {isExpanded ? 'Show less' : `+${amenities.length - 4} more`}
-                            </button>
-                          </li>
-                        )}
-                      </ul>
-                    )}
-
-                    {/* Price for this party, and Select: buttons at the right, beside the price when the
-                        details column is wide enough (container query), else under it */}
-                    <div className="flex flex-col gap-3 border-t pt-3 @md:flex-row @md:items-end @md:justify-between">
-                      <div className="min-w-0">{priceBlock(room)}</div>
-
-                      <div className="flex shrink-0 items-center justify-end gap-2 self-end">
-                        <Button
-                          variant="outline"
-                          size="sm"
                           onClick={() => toggleExpand(room.id)}
-                          className="gap-1 rounded-md"
+                          aria-expanded={isExpanded}
+                          className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                         >
                           {isExpanded ? (
-                            <>Less <ChevronUp className="w-4 h-4" /></>
+                            <>Less details <ChevronUp className="h-3.5 w-3.5" /></>
                           ) : (
-                            <>More details <ChevronDown className="w-4 h-4" /></>
+                            <>More details <ChevronDown className="h-3.5 w-3.5" /></>
                           )}
-                        </Button>
-                        {selectControl(room)}
+                        </button>
+                      </div>
+
+                      {/* Price for this party and Add: a column at the right on wide cards, else one row
+                          under the details. Compare sits on the name row, so this column stays short */}
+                      <div
+                        className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-border px-3 py-3 sm:px-4 @xl:px-5
+                                   @2xl:mt-0 @2xl:w-52 @2xl:shrink-0 @2xl:flex-col @2xl:flex-nowrap @2xl:items-stretch @2xl:justify-end @2xl:border-l @2xl:border-t-0 @2xl:p-5"
+                      >
+                        <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 @2xl:flex-col @2xl:items-stretch">
+                          {priceBlock(room)}
+                          {selectControl(room)}
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Expanded Details */}
+                {/* Expanded Details: a light cream, half way from white to the ivory background (by request) */}
                 {isExpanded && (
-                  <div className="space-y-5 border-t bg-background px-4 pb-5 pt-4">
+                  <div className="space-y-5 border-t bg-[color-mix(in_srgb,var(--background)_50%,white)] px-4 pb-5 pt-4">
+                    {/* Who it sleeps and the description: off the card itself (kept short, by request) */}
+                    <div>
+                      <h4 className="mb-1.5 font-heading text-sm font-bold text-foreground">About this room</h4>
+                      <p className="text-sm text-foreground/80">
+                        Up to {room.max_occupancy} guests ({guestMix(room)})
+                      </p>
+                      {room.description && (
+                        <p className="mt-1.5 text-sm text-muted-foreground">{room.description}</p>
+                      )}
+                    </div>
+
                     {amenities.length > 0 && (
                       <div>
                         <h4 className="mb-3 font-heading text-sm font-bold text-foreground">

@@ -36,8 +36,8 @@ const legalLinks = [
 
 const linkClass = 'text-sm text-white/65 transition-colors hover:text-white'
 
-/** Contact icons (solid, like every icon from components/icons) in gold */
-const solidIcon = 'h-[18px] w-[18px] shrink-0 text-gold'
+/** Contact icons (solid, like every icon from components/icons) in white (by request) */
+const solidIcon = 'h-[18px] w-[18px] shrink-0 text-white'
 
 /** `className` adds to the footer, e.g. bottom padding to clear a bar pinned over it */
 export function Footer({ className }: { className?: string } = {}) {
@@ -133,7 +133,7 @@ export function Footer({ className }: { className?: string } = {}) {
           <p className="text-xs text-white/50">&copy; {new Date().getFullYear()} Triplovia. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="inline-flex items-center gap-1.5 text-xs text-white/65">
-              <ShieldCheck className="h-4 w-4 text-gold" />
+              <ShieldCheck className="h-4 w-4 text-white" />
               Secure payments by Razorpay
             </span>
             <PaymentMarks />

@@ -218,10 +218,7 @@ export default async function BlogPostPage({
                 href="/blog"
                 className="group flex items-center justify-between rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/40"
               >
-                <span>
-                  <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-gold">The Journal</span>
-                  <span className="mt-1 block text-sm font-semibold text-foreground">Browse all travel stories</span>
-                </span>
+                <span className="text-sm font-semibold text-foreground">Browse all travel stories</span>
                 <ArrowRight className="h-5 w-5 text-primary transition-transform group-hover:translate-x-0.5" />
               </Link>
             </aside>

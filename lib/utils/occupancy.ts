@@ -14,6 +14,8 @@ export interface OccupancyRoom {
   max_adults?: number | null
   max_children?: number | null
   max_occupancy?: number | null
+  /** Adults the room rate includes; more pay the extra-bed price (splitGuests fills these first) */
+  standard_occupancy?: number | null
 }
 
 export interface RoomGuests {
@@ -46,7 +48,17 @@ export function fitGuests(room: OccupancyRoom, qty: number, guests: RoomGuests):
   return { adults, children }
 }
 
-/** Shares the guests across several room types (older links with more than one): one adult each, then in order */
+/** Adults a room's rate includes (as partyNightlyPrice charges them) */
+function includedAdults(room: OccupancyRoom) {
+  return Number(room.standard_occupancy) || Number(room.max_occupancy) || 2
+}
+
+/**
+ * Shares the guests across several room types (a mix picked on the hotel page, e.g. a couple room
+ * + a family room): one adult each, then adults into the places the room rates include before any
+ * extra-bed places (so 5 adults in a 2-person couple room + a family room go 2 + 3, with no extra
+ * bed), then children. Guests that don't fit anywhere are left out: check unplacedGuests first.
+ */
 export function splitGuests(
   selections: Array<{ room: OccupancyRoom; qty: number }>,
   adults: number,
@@ -55,12 +67,15 @@ export function splitGuests(
   const split = selections.map(() => ({ adults: 1, children: 0 }))
   let adultsLeft = Math.max(0, adults - selections.length)
   let childrenLeft = Math.max(0, children)
-  selections.forEach(({ room, qty }, i) => {
-    const limits = occupancyLimits(room, qty)
-    const moreAdults = Math.max(0, Math.min(adultsLeft, limits.adults - split[i].adults, limits.total - split[i].adults))
-    split[i].adults += moreAdults
-    adultsLeft -= moreAdults
-  })
+  for (const includedOnly of [true, false]) {
+    selections.forEach(({ room, qty }, i) => {
+      const limits = occupancyLimits(room, qty)
+      const cap = includedOnly ? Math.min(limits.adults, includedAdults(room) * qty) : limits.adults
+      const more = Math.max(0, Math.min(adultsLeft, cap - split[i].adults, limits.total - split[i].adults))
+      split[i].adults += more
+      adultsLeft -= more
+    })
+  }
   selections.forEach(({ room, qty }, i) => {
     const limits = occupancyLimits(room, qty)
     const kids = Math.max(0, Math.min(childrenLeft, limits.children, limits.total - split[i].adults))
@@ -68,6 +83,58 @@ export function splitGuests(
     childrenLeft -= kids
   })
   return split
+}
+
+/** The party's guests that the rooms picked don't take (none when everyone fits) */
+export function unplacedGuests(
+  selections: Array<{ room: OccupancyRoom; qty: number }>,
+  party: RoomGuests
+): RoomGuests {
+  if (selections.length === 0) return { adults: Math.max(0, party.adults), children: Math.max(0, party.children) }
+  const split = splitGuests(selections, party.adults, party.children)
+  const placedAdults = split.reduce((sum, g) => sum + g.adults, 0)
+  const placedChildren = split.reduce((sum, g) => sum + g.children, 0)
+  return {
+    adults: Math.max(0, party.adults - placedAdults),
+    children: Math.max(0, party.children - placedChildren),
+  }
+}
+
+/**
+ * Why a mix of rooms can't be booked for the party, or null when it can: every room needs an
+ * adult, and every guest a place
+ */
+export function selectionError(
+  selections: Array<{ room: OccupancyRoom; qty: number }>,
+  party: RoomGuests
+): string | null {
+  const rooms = selections.reduce((sum, s) => sum + s.qty, 0)
+  if (rooms === 0) return 'Pick a room'
+  if (rooms > party.adults) {
+    return `${rooms} rooms need ${rooms} adults: remove ${rooms - party.adults === 1 ? 'a room' : `${rooms - party.adults} rooms`}`
+  }
+  const left = unplacedGuests(selections, party)
+  const guests = left.adults + left.children
+  if (guests > 0) return `Add a room for ${guests} more ${guests === 1 ? 'guest' : 'guests'}`
+  return null
+}
+
+/**
+ * Rooms of this type to add towards a mix for the guests not placed yet: as many as they need, at
+ * most `available`; one when everyone already has a place (an extra room)
+ */
+export function roomsToAdd(room: OccupancyRoom, guests: RoomGuests, available: number): number {
+  const perRoom = occupancyLimits(room, 1)
+  const need =
+    guests.adults + guests.children > 0
+      ? Math.max(
+          1,
+          Math.ceil(guests.adults / perRoom.adults),
+          Math.ceil(guests.children / perRoom.children),
+          Math.ceil((guests.adults + guests.children) / perRoom.total)
+        )
+      : 1
+  return Math.max(0, Math.min(need, available))
 }
 
 /** Why these guests don't fit the room type, or null when they do */
@@ -85,13 +152,14 @@ export function occupancyError(room: OccupancyRoom, qty: number, guests: RoomGue
 
 /**
  * How many rooms of this type the party needs: the fewest that fit everyone, never fewer than the
- * rooms searched. `error` says why the party can't book this type (not enough rooms left, or more
- * rooms than adults, since every room needs one).
+ * rooms searched. `error` says why the party can't book this type alone, and `reason` which case it
+ * is: `sold_out`, `too_few_left` (it can still go into a mix with another room type), or `adults`
+ * (more rooms than adults, since every room needs one).
  */
 export function roomsForParty(
   room: OccupancyRoom & { num_available_rooms?: number | null },
   party: Party
-): { rooms: number; error?: string } {
+): { rooms: number; error?: string; reason?: 'sold_out' | 'too_few_left' | 'adults' } {
   const perRoom = occupancyLimits(room, 1)
   const adults = Math.max(1, party.adults)
   const children = Math.max(0, party.children)
@@ -102,10 +170,11 @@ export function roomsForParty(
     Math.ceil(children / perRoom.children),
     Math.ceil((adults + children) / perRoom.total)
   )
-  if (rooms > adults) return { rooms, error: `Needs ${rooms} rooms: add an adult for each room` }
   const left = room.num_available_rooms
+  if (left != null && left <= 0) return { rooms, error: 'Sold out', reason: 'sold_out' }
+  if (rooms > adults) return { rooms, error: `Needs ${rooms} rooms: add an adult for each room`, reason: 'adults' }
   if (left != null && rooms > left) {
-    return { rooms, error: left <= 0 ? 'Sold out' : `Only ${left} left: your group needs ${rooms}` }
+    return { rooms, error: `Only ${left} left: your group needs ${rooms}`, reason: 'too_few_left' }
   }
   return { rooms }
 }

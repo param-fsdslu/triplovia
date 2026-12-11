@@ -3,14 +3,14 @@
 /**
  * RoomAvailabilityCard — beside the hotel page photos: room types as large full-photo cards
  * (name, nightly price incl. taxes, capacity and availability for the searched dates over the
- * room photo). Desktop stacks two beside the gallery; phones swipe through all of them.
+ * room photo). Desktop shows one beside the gallery (plus "View all"); phones swipe through all of them.
  * "Select" jumps to that room in the rooms list. StayDatesPicker and StayGuestsPicker above them
  * set the dates and the party; prices are for the rooms that party needs (lib/utils/occupancy.ts).
  */
 import Image from 'next/image'
 import { ArrowRight, BedDouble, Users } from '@/components/icons'
 import { cn, formatCurrency } from '@/lib/utils'
-import { partyStayPrice, roomsForParty, type Party } from '@/lib/utils/occupancy'
+import { fitGuests, partyStayPrice, roomsForParty, type Party } from '@/lib/utils/occupancy'
 import { StayDatesPicker } from './StayDatesPicker'
 import { StayGuestsPicker } from './StayGuestsPicker'
 
@@ -31,15 +31,17 @@ export interface AvailabilityRoom {
   room_type_images?: Array<{ image_url: string; alt_text?: string }>
 }
 
-/** Big cards shown beside the gallery on desktop; the rest are one click away */
-const DESKTOP_CARDS = 2
+/** Big cards shown beside the gallery on desktop; the rest are one click away. One, so the
+ *  column ends at the (shorter, by request) gallery's height */
+const DESKTOP_CARDS = 1
 
 /** The label is white text on the photo; the dot carries the colour */
 function availability(room: AvailabilityRoom, party: Party) {
   if (room.status !== 'available' || room.num_available_rooms === 0) {
     return { label: 'Sold out', soldOut: true, dot: 'bg-white/60' }
   }
-  if (roomsForParty(room, party).error) {
+  // Too few left for everyone: it can still go into a mix with another room type (rooms list)
+  if (roomsForParty(room, party).reason === 'adults') {
     return { label: 'Not for your group', soldOut: true, dot: 'bg-white/60' }
   }
   if (room.num_available_rooms <= 3) {
@@ -97,13 +99,16 @@ export function RoomAvailabilityCard({ rooms, party, nights = 0, slug, stayLabel
         {rooms.map((room, index) => {
           const status = availability(room, party)
           const photo = room.room_type_images?.[0]
-          const roomsNeeded = roomsForParty(room, party).rooms
+          // The rooms the group needs, or (too few left) the ones left, with the guests they take
+          const fit = roomsForParty(room, party)
+          const roomsNeeded = fit.reason === 'too_few_left' ? Math.max(1, room.num_available_rooms) : fit.rooms
+          const guests = fit.reason === 'too_few_left' ? { ...party, ...fitGuests(room, roomsNeeded, party) } : party
           return (
             <article
               key={room.id}
               className={cn(
                 'group relative isolate flex h-56 w-[85%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl bg-secondary p-4 text-white',
-                'sm:w-[60%] lg:h-auto lg:min-h-[200px] lg:w-auto lg:flex-1',
+                'sm:w-[60%] lg:h-auto lg:min-h-[160px] lg:w-auto lg:flex-1',
                 index >= DESKTOP_CARDS && 'lg:hidden'
               )}
             >
@@ -123,8 +128,9 @@ export function RoomAvailabilityCard({ rooms, party, nights = 0, slug, stayLabel
                   <BedDouble className="h-12 w-12 text-white/25" />
                 </div>
               )}
-              {/* Legibility: dark at the bottom for the details, light at the top for the chips */}
-              <div className="absolute inset-0 -z-10 bg-linear-to-t from-secondary via-secondary/45 to-transparent" />
+              {/* Legibility: a neutral dark fade at the bottom for the details (no green tint, by request),
+                  light at the top for the chips */}
+              <div className="absolute inset-0 -z-10 bg-linear-to-t from-black/75 via-black/30 to-transparent" />
               <div className="absolute inset-x-0 top-0 -z-10 h-20 bg-linear-to-b from-black/35 to-transparent" />
 
               {/* Top: availability + capacity, straight on the photo (no pills, by request) */}
@@ -146,7 +152,7 @@ export function RoomAvailabilityCard({ rooms, party, nights = 0, slug, stayLabel
                   <p className="leading-tight">
                     {/* The whole stay's price once dates are picked, else a night's */}
                     <span className="font-heading text-2xl font-extrabold">
-                      {formatCurrency(partyStayPrice(room, roomsNeeded, party, nights))}
+                      {formatCurrency(partyStayPrice(room, roomsNeeded, guests, nights))}
                     </span>
                     <span className="ml-1 text-xs text-white/75">
                       {nights > 0 ? `for ${nights} ${nights === 1 ? 'night' : 'nights'}` : '/ night'}
@@ -175,7 +181,7 @@ export function RoomAvailabilityCard({ rooms, party, nights = 0, slug, stayLabel
         <button
           type="button"
           onClick={onViewAll}
-          className="hidden items-center justify-center gap-1.5 rounded-full border border-border bg-card py-2.5 text-sm font-semibold text-primary transition-colors hover:border-primary/30 hover:bg-mint/50 lg:flex"
+          className="hidden items-center justify-center gap-1.5 rounded-full border border-border bg-card py-2 text-sm font-semibold text-primary transition-colors hover:border-primary/30 hover:bg-mint/50 lg:flex"
         >
           View all {rooms.length} room types
           <ArrowRight className="h-4 w-4" />

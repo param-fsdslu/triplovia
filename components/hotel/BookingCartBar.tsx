@@ -34,12 +34,14 @@ interface BookingCartBarProps {
   totalLabel?: string
   /** The review page is opening: the checkout button shows a spinner and waits */
   checkingOut?: boolean
+  /** Why these rooms can't be booked yet (e.g. "Add a room for 2 more guests"): shown in red, checkout waits */
+  problem?: string
   onEdit: () => void
   onClear: () => void
   onCheckout: () => void
 }
 
-export function BookingCartBar({ rooms, cart, staySummary, savedToAccount, hotelName, total, totalLabel, checkingOut, onEdit, onClear, onCheckout }: BookingCartBarProps) {
+export function BookingCartBar({ rooms, cart, staySummary, savedToAccount, hotelName, total, totalLabel, checkingOut, problem, onEdit, onClear, onCheckout }: BookingCartBarProps) {
   const lines = Array.from(cart.entries()).flatMap(([roomId, qty]) => {
     const room = rooms.find((r) => r.id === roomId)
     return room ? [{ room, qty }] : []
@@ -87,8 +89,9 @@ export function BookingCartBar({ rooms, cart, staySummary, savedToAccount, hotel
               {itemsLabel}
               {staySummary && <span className="hidden lg:inline"> · {staySummary}</span>}
             </span>
+            {problem && <span className="block truncate text-xs font-semibold text-destructive">{problem}</span>}
             <span className="hidden items-center gap-3 text-xs lg:flex">
-              <span className="font-semibold text-primary group-hover:underline">Change rooms</span>
+              <span className="font-semibold text-primary group-hover:underline">{problem ? 'Add rooms' : 'Change rooms'}</span>
               {savedToAccount && (
                 <span className="flex items-center gap-1 text-muted-foreground">
                   <CloudCheck className="h-3.5 w-3.5 text-primary" />
@@ -124,7 +127,7 @@ export function BookingCartBar({ rooms, cart, staySummary, savedToAccount, hotel
           <Button
             type="button"
             onClick={onCheckout}
-            disabled={checkingOut}
+            disabled={checkingOut || !!problem}
             aria-busy={checkingOut || undefined}
             className="h-11 gap-2 rounded-md px-5 font-bold disabled:opacity-90 sm:px-6"
           >

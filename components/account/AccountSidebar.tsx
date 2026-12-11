@@ -3,6 +3,7 @@
 import { LogOut, Phone } from '@/components/icons'
 import { Link, usePathname } from '@/i18n/routing'
 import { signOut } from '@/lib/actions/auth'
+import { useForgetUser } from '@/lib/hooks/use-auth-query'
 import { cn } from '@/lib/utils'
 import { ACCOUNT_LINKS } from './account-links'
 
@@ -17,6 +18,7 @@ interface AccountSidebarProps {
 /** Account navigation (Profile → My Bookings → Wishlist): a sticky sidebar from `lg`, underlined tabs below that */
 export function AccountSidebar({ name, contact, memberSince }: AccountSidebarProps) {
   const pathname = usePathname()
+  const forgetUser = useForgetUser()
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/')
   const initial = (name || contact || 'U').charAt(0).toUpperCase()
 
@@ -60,7 +62,10 @@ export function AccountSidebar({ name, contact, memberSince }: AccountSidebarPro
           <div className="mt-2 border-t border-border pt-2">
             <button
               type="button"
-              onClick={() => signOut()}
+              onClick={async () => {
+                await forgetUser()
+                await signOut()
+              }}
               className="flex w-full items-center gap-3 rounded-full px-3 py-2.5 text-sm font-medium text-destructive transition-colors hover:bg-destructive/5"
             >
               <LogOut className="h-[18px] w-[18px] shrink-0" />

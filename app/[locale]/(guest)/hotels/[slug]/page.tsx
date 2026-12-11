@@ -9,8 +9,8 @@ export default async function HotelDetailsPage({
   const { slug } = await params;
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <Navbar transparent={false} />
+    <div className="min-h-screen flex flex-col bg-white">
+      <Navbar transparent={false} white />
       <main className="grow">
         <HotelDetailsClient slug={slug} />
       </main>

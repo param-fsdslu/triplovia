@@ -4,7 +4,7 @@
  * The login panel as a page (/auth/login, /auth/signup): used for deep links and redirects
  * (e.g. ?redirect=/bookings). Same layout as the popup.
  */
-import type { AuthIntent } from '@/lib/stores/use-ui-store'
+import { useUIStore, type AuthIntent } from '@/lib/stores/use-ui-store'
 import { safeRedirectPath } from '@/lib/utils/safe-redirect'
 import { AuthPanel } from './AuthPanel'
 import { AuthPromo } from './AuthPromo'
@@ -21,7 +21,11 @@ export function AuthPageCard({ intent, redirectTo }: { intent: AuthIntent; redir
         <AuthPanel
           intent={intent}
           notice={redirectTo ? 'Please sign in to continue.' : undefined}
-          onSignedIn={() => navigate(safeRedirectPath(redirectTo))}
+          onSignedIn={() => {
+            // Navbar re-reads the user it has cached (signed out) instead of showing it
+            useUIStore.getState().bumpAuthVersion()
+            navigate(safeRedirectPath(redirectTo))
+          }}
         />
       </div>
     </div>

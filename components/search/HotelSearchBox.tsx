@@ -11,7 +11,7 @@
  * again (`keepFilters`); price or stay types changed in HotelFilters flow back in through `initial`.
  * `compact` drops the price tile and stay-type chips (the /hotels sidebar filters cover those).
  */
-import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, useTransition, type ComponentType, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { addDays, differenceInCalendarDays, format, startOfToday } from 'date-fns'
 import {
@@ -86,6 +86,14 @@ const STAY_TYPES = [
 
 const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many)
 
+/** The /hotels header's box (`compact`): shorter tiles (by request) */
+const CompactTiles = createContext(false)
+
+/** Big numbers (dates, guests, rooms) and their units; smaller in the compact box (by request) */
+const numClass = (compact: boolean) =>
+  compact ? 'text-base font-extrabold leading-none sm:text-lg' : 'text-lg font-extrabold leading-none sm:text-[21px] xl:text-[22px]'
+const unitClass = (compact: boolean) => (compact ? 'text-xs font-bold' : 'text-xs font-bold sm:text-[13px] xl:text-sm')
+
 /** Label / big value / hint stack used by every field. Phones get a tighter tile without the hint line (by request) */
 function Tile({
   icon: Icon,
@@ -100,11 +108,18 @@ function Tile({
   children: ReactNode
   error?: boolean
 }) {
+  const compact = useContext(CompactTiles)
   return (
-    <span className="flex min-w-0 flex-col items-start px-3 py-2 text-left sm:px-4 sm:py-2.5 lg:px-3 xl:px-4">
+    <span
+      className={cn(
+        'flex min-w-0 flex-col items-start px-3 py-2 text-left sm:px-4 lg:px-3 xl:px-4',
+        compact ? 'sm:py-1.5' : 'sm:py-2.5'
+      )}
+    >
       <span
         className={cn(
-          'flex items-center gap-1.5 whitespace-nowrap text-[10.5px] font-semibold uppercase tracking-[0.1em]',
+          'flex items-center gap-1.5 whitespace-nowrap font-semibold uppercase tracking-[0.1em]',
+          compact ? 'text-[10px]' : 'text-[10.5px]',
           error ? 'text-destructive' : 'text-muted-foreground'
         )}
       >
@@ -112,20 +127,33 @@ function Tile({
         {label}
         <ChevronDown className="h-3 w-3 shrink-0 opacity-60 lg:hidden xl:block" />
       </span>
-      <span className="mt-0.5 flex min-h-6 max-w-full items-baseline gap-1 whitespace-nowrap font-heading text-foreground sm:mt-1 sm:min-h-7">
+      <span
+        className={cn(
+          'mt-0.5 flex min-h-6 max-w-full items-baseline gap-1 whitespace-nowrap font-heading text-foreground',
+          !compact && 'sm:mt-1 sm:min-h-7'
+        )}
+      >
         {children}
       </span>
-      <span className="mt-0.5 hidden max-w-full items-center gap-1.5 truncate text-[11.5px] text-muted-foreground sm:flex">{sub}</span>
+      <span
+        className={cn(
+          'mt-0.5 hidden max-w-full items-center gap-1.5 truncate text-muted-foreground sm:flex',
+          compact ? 'text-[11px]' : 'text-[11.5px]'
+        )}
+      >
+        {sub}
+      </span>
     </span>
   )
 }
 
 function DateValue({ date, placeholder }: { date: Date | undefined; placeholder: string }) {
+  const compact = useContext(CompactTiles)
   if (!date) return <span className="text-[15px] font-bold text-muted-foreground/70">{placeholder}</span>
   return (
     <>
-      <span className="text-lg font-extrabold leading-none sm:text-[21px] xl:text-[22px]">{format(date, 'd')}</span>
-      <span className="text-xs font-bold sm:text-[13px] xl:text-sm">{format(date, "MMM ''yy")}</span>
+      <span className={numClass(compact)}>{format(date, 'd')}</span>
+      <span className={unitClass(compact)}>{format(date, "MMM ''yy")}</span>
     </>
   )
 }
@@ -296,6 +324,7 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
   }
 
   return (
+    <CompactTiles.Provider value={compact}>
     <div className={cn('space-y-2.5 sm:space-y-3', compact ? 'p-0.5' : 'p-0.5 sm:p-1')}>
       <div className="flex flex-col gap-2 sm:gap-3 lg:flex-row lg:items-stretch">
         <div
@@ -312,7 +341,14 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
             className={cn(fieldClass, 'col-span-2 lg:col-span-1')}
           >
             <Tile icon={MapPin} label="Destination" sub={destination.region || 'Search a city or stay'}>
-              <span className="truncate text-[17px] font-extrabold leading-none sm:text-[19px]">{destination.name}</span>
+              <span
+                className={cn(
+                  'truncate font-extrabold leading-none',
+                  compact ? 'text-base sm:text-[17px]' : 'text-[17px] sm:text-[19px]'
+                )}
+              >
+                {destination.name}
+              </span>
             </Tile>
           </DestinationPicker>
 
@@ -388,11 +424,11 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
             <PopoverTrigger asChild>
               <button type="button" className={cn(fieldClass, compact && 'col-span-2 lg:col-span-1')}>
                 <Tile icon={Users} label="Rooms & Guests" sub={guestBreakdown}>
-                  <span className="text-lg font-extrabold leading-none sm:text-[21px] xl:text-[22px]">{guests}</span>
-                  <span className="text-xs font-bold sm:text-[13px] xl:text-sm">{plural(guests, 'Guest')}</span>
+                  <span className={numClass(compact)}>{guests}</span>
+                  <span className={unitClass(compact)}>{plural(guests, 'Guest')}</span>
                   <span aria-hidden="true" className="mx-1.5 h-4 w-px self-center bg-border" />
-                  <span className="text-lg font-extrabold leading-none sm:text-[21px] xl:text-[22px]">{rooms}</span>
-                  <span className="text-xs font-bold sm:text-[13px] xl:text-sm">{plural(rooms, 'Room')}</span>
+                  <span className={numClass(compact)}>{rooms}</span>
+                  <span className={unitClass(compact)}>{plural(rooms, 'Room')}</span>
                 </Tile>
               </button>
             </PopoverTrigger>
@@ -516,7 +552,10 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
           onClick={handleSearch}
           disabled={searching}
           aria-busy={searching}
-          className="h-11 rounded-xl px-8 text-sm font-bold uppercase tracking-wider shadow-sm sm:h-12 transition-all active:scale-[0.98] disabled:opacity-100 lg:h-auto lg:min-w-[124px] lg:px-5 xl:min-w-[150px] xl:px-8"
+          className={cn(
+            'h-11 rounded-xl px-8 font-bold uppercase tracking-wider shadow-sm sm:h-12 transition-all active:scale-[0.98] disabled:opacity-100 lg:h-auto lg:min-w-[124px] lg:px-5 xl:min-w-[150px] xl:px-8',
+            compact ? 'text-xs' : 'text-sm'
+          )}
         >
           {searching ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}
           {searching ? 'Searching' : 'Search'}
@@ -560,5 +599,6 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
         </div>
       )}
     </div>
+    </CompactTiles.Provider>
   )
 }

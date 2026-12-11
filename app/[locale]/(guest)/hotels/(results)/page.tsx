@@ -252,17 +252,17 @@ export default async function HotelsPage({ searchParams }: SearchParams) {
     <div className="min-h-screen bg-background">
       <Navbar transparent={false} />
 
-      {/* Page header + search */}
+      {/* Page header + search, kept short (by request) */}
       <div className="relative overflow-clip bg-secondary pt-16 sm:pt-[72px]">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-primary/40 blur-3xl"
         />
-        <div className="relative page-container py-3 sm:py-7">
+        <div className="relative page-container py-3 sm:py-4">
           {/* Hidden on phones to keep the search block short (by request); still read out by screen readers */}
-          <h1 className="sr-only sm:not-sr-only sm:mb-4 sm:block sm:text-2xl font-bold tracking-tight text-white">Find your perfect stay</h1>
+          <h1 className="sr-only sm:not-sr-only sm:mb-2 sm:block sm:text-lg font-bold tracking-tight text-white">Find your perfect stay</h1>
           {/* Homepage hero search, minus price and stay type (the filters below cover those) */}
-          <div className="rounded-2xl border border-border bg-white p-1.5 sm:p-2.5 shadow-[0_18px_48px_-24px_rgba(7,63,61,0.45)]">
+          <div className="rounded-2xl border border-border bg-white p-1.5 shadow-[0_18px_48px_-24px_rgba(7,63,61,0.45)]">
             <HotelSearchBox
               compact
               keepFilters

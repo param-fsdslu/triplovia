@@ -18,6 +18,8 @@ import {
 import { Link, usePathname } from "@/i18n/routing";
 import { ACCOUNT_LINKS } from "@/components/account/account-links";
 import { getCurrentUser } from "@/lib/actions/session";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryKeys, useForgetUser } from "@/lib/hooks/use-auth-query";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { TripsIcon } from "@/components/icons/TripsIcon";
 import { accountLabel, accountName } from "@/lib/utils/account-label";
@@ -50,12 +52,12 @@ import { hotelsSearchHref, useSearchStore } from "@/lib/stores/use-search-store"
 interface NavbarProps {
   /** When false, the navbar always renders in the solid/opaque state (use on pages without a hero image). */
   transparent?: boolean;
+  /** The solid bar is plain white instead of ivory (the hotel page's white background, by request). */
+  white?: boolean;
 }
 
-export function Navbar({ transparent = true }: NavbarProps) {
+export function Navbar({ transparent = true, white = false }: NavbarProps) {
   const [scrolled, setScrolled] = React.useState(false);
-  const [user, setUser] = React.useState<{ email?: string; label: string; initial: string } | null>(null);
-  const [loading, setLoading] = React.useState(true);
   const mobileOpen = useUIStore((s) => s.mobileMenuOpen);
   const setMobileOpen = useUIStore((s) => s.setMobileMenuOpen);
   const openAuth = useUIStore((s) => s.openAuth);
@@ -73,29 +75,33 @@ export function Navbar({ transparent = true }: NavbarProps) {
   // solid = always show the opaque state when transparency is disabled, or when user has scrolled
   const solid = !transparent || scrolled;
 
-  // Sign-in/out happen through server actions followed by navigation (or the login popup,
-  // which bumps authVersion), so re-reading the session then keeps the menu in sync
+  // The signed-in user, shared with useUser() (wishlist hearts). Every page has its own Navbar,
+  // so it mounts on each navigation: it shows the last known user at once and re-reads the
+  // session in the background (staleTime 0), instead of a blank placeholder on every page.
+  // Sign-in/out happen through server actions followed by navigation, or the login popup,
+  // which bumps authVersion (then the cached user is re-read).
+  const queryClient = useQueryClient();
+  const { data: current, isPending: loading } = useQuery({
+    queryKey: queryKeys.auth.user,
+    queryFn: () => getCurrentUser(),
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+  const seenAuthVersion = React.useRef(authVersion);
   React.useEffect(() => {
-    let cancelled = false;
-    getCurrentUser()
-      .then((current) => {
-        if (cancelled) return;
-        if (!current) return setUser(null);
-        // Name first, else the mobile number, else the email (by request)
-        const label = accountLabel(current);
-        const initial = (accountName(current) || current.email || "U").charAt(0).toUpperCase();
-        setUser({ email: current.email ?? undefined, label, initial });
-      })
-      .catch(() => {
-        if (!cancelled) setUser(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname, authVersion]);
+    if (authVersion === seenAuthVersion.current) return;
+    seenAuthVersion.current = authVersion;
+    queryClient.invalidateQueries({ queryKey: queryKeys.auth.user });
+  }, [authVersion, queryClient]);
+  // Name first, else the mobile number, else the email (by request)
+  const user = current
+    ? {
+        email: current.email ?? undefined,
+        label: accountLabel(current),
+        initial: (accountName(current) || current.email || "U").charAt(0).toUpperCase(),
+      }
+    : null;
 
   // `path` marks the active link; `href` may carry a query (Hotels: the current search).
   // `showIcon`: the icon also shows in the desktop bar (the phone menu shows every icon).
@@ -116,7 +122,11 @@ export function Navbar({ transparent = true }: NavbarProps) {
     return pathname.startsWith(href);
   };
 
-  const handleSignOut = async () => { await signOut(); };
+  const forgetUser = useForgetUser();
+  const handleSignOut = async () => {
+    await forgetUser();
+    await signOut();
+  };
 
   const openTripsSignIn = () =>
     openAuth({ intent: "login", redirectTo: "/bookings", notice: "Sign in to see and manage your bookings." });
@@ -127,7 +137,7 @@ export function Navbar({ transparent = true }: NavbarProps) {
       className={cn(
         "fixed top-0 z-50 w-full transition-all duration-300",
         solid
-          ? "bg-background/95 backdrop-blur-md shadow-[0_1px_0_0_var(--border)]"
+          ? cn(white ? "bg-white" : "bg-background/95 backdrop-blur-md", "shadow-[0_1px_0_0_var(--border)]")
           : "bg-transparent"
       )}
     >

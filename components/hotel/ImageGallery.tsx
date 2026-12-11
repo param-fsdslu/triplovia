@@ -51,7 +51,8 @@ export function ImageGallery({ images, hotelName, panoramas = [], className }: I
       {/* Gallery Grid */}
       <div
         className={cn(
-          'relative grid grid-cols-1 gap-2 h-[260px] sm:h-[340px] md:h-[400px] lg:h-[450px] rounded-xl overflow-hidden',
+          // Kept short (by request): the photos shouldn't fill the screen
+          'relative grid grid-cols-1 gap-2 h-[220px] sm:h-[280px] md:h-[340px] lg:h-[400px] rounded-xl overflow-hidden',
           gridLayout,
           className
         )}

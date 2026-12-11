@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/db/server'
 import { NextResponse } from 'next/server'
 import { withApiLogging } from '@/lib/utils/with-api-logging'
+import { CATALOGUE_CACHE, NO_STORE } from '@/lib/utils/cdn-cache'
 import { cleanCity, sameCity } from '@/lib/utils/blog-city'
 
 /**
@@ -29,10 +30,10 @@ const handler = async (request: Request) => {
     const posts = (blogs || []).filter((blog: any) =>
       city ? sameCity(blog.city, city) : general ? !cleanCity(blog.city) : true
     )
-    return NextResponse.json(posts.slice(0, limit))
+    return NextResponse.json(posts.slice(0, limit), { headers: CATALOGUE_CACHE })
   } catch (error: any) {
     console.error('Error fetching featured blogs:', error)
-    return NextResponse.json([], { status: 500 })
+    return NextResponse.json([], { status: 500, headers: NO_STORE })
   }
 }
 

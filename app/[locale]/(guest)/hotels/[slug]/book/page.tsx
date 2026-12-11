@@ -5,7 +5,7 @@ import { BackToHotelLink } from '@/components/booking/review/BackToHotelLink'
 import { createAdminClient, createClient } from '@/lib/db/server'
 import { redirect } from '@/i18n/routing'
 import { HotelService } from '@/lib/services/hotel.service'
-import { parseChildAges, roomsForParty } from '@/lib/utils/occupancy'
+import { parseChildAges, roomsForParty, selectionError } from '@/lib/utils/occupancy'
 import type { PriceRule } from '@/lib/types'
 
 /**
@@ -193,6 +193,13 @@ export default async function BookingPage({
         return
       }
       selections[0].qty = fit.rooms
+    }
+
+    // A mix of room types (e.g. a couple room + a family room): every guest needs a place and every
+    // room an adult, else back to the rooms to change it
+    if (selections.length > 1 && selectionError(selections, party)) {
+      redirect({ href: backToRooms, locale: 'en' })
+      return
     }
 
     const priceRules = await fetchPriceRules(db, roomTypeIds)

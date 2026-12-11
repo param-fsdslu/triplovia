@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { HotelService } from '@/lib/services/hotel.service'
 import { withApiLogging } from '@/lib/utils/with-api-logging'
+import { AVAILABILITY_CACHE, NO_STORE } from '@/lib/utils/cdn-cache'
 
 const handler = async (
   request: Request,
@@ -23,10 +24,13 @@ const handler = async (
       )
     }
 
-    return NextResponse.json({
-      success: true,
-      data: hotel,
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        data: hotel,
+      },
+      { headers: AVAILABILITY_CACHE }
+    )
   } catch (error: any) {
     console.error('Error fetching hotel:', error)
     return NextResponse.json(
@@ -34,7 +38,7 @@ const handler = async (
         success: false,
         error: error.message || 'Failed to fetch hotel',
       },
-      { status: 500 }
+      { status: 500, headers: NO_STORE }
     )
   }
 }

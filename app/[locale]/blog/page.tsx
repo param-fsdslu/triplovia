@@ -49,13 +49,8 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
       {/* ── Page hero header ──────────────────────────────── */}
       <div className="pt-16 sm:pt-20 bg-[var(--background)] border-b border-border/50">
         <div className="page-container py-10 sm:py-14">
+          {/* No "Journal" eyebrow above the title (removed by request) */}
           <div className="max-w-2xl">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="h-px w-8 bg-gold" />
-              <span className="text-[11px] font-semibold tracking-[0.18em] uppercase text-gold">
-                Journal
-              </span>
-            </div>
             <h1
               className="text-3xl sm:text-4xl lg:text-5xl font-bold text-foreground leading-tight mb-3"
               style={{ fontFamily: "var(--font-heading)" }}

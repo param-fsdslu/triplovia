@@ -11,6 +11,7 @@
  * specified query keys on success. Use this for write operations that should refresh
  * related cached data (e.g. updating a profile should refetch useProfile).
  */
+import { useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getCurrentUser, getProfile, updateProfileFields } from '@/lib/actions/session'
 
@@ -46,6 +47,18 @@ export function useUser() {
     queryFn: () => getCurrentUser(),
     staleTime: 5 * 60 * 1000, // 5 minutes
   })
+}
+
+/**
+ * Call right before signOut(): shows the visitor signed out everywhere at once (Navbar, wishlist
+ * hearts), so the cached user doesn't linger on the page signOut redirects to.
+ */
+export function useForgetUser() {
+  const queryClient = useQueryClient()
+  return useCallback(async () => {
+    await queryClient.cancelQueries({ queryKey: queryKeys.auth.user })
+    queryClient.setQueryData(queryKeys.auth.user, null)
+  }, [queryClient])
 }
 
 /**
