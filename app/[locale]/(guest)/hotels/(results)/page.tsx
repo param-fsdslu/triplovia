@@ -266,6 +266,7 @@ export default async function HotelsPage({ searchParams }: SearchParams) {
             <HotelSearchBox
               compact
               keepFilters
+              autoSearch
               initial={{
                 location: params.location,
                 checkIn: params.checkIn,

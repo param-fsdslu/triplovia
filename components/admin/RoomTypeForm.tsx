@@ -187,7 +187,7 @@ export function RoomTypeForm({
               required
             />
             <p className="text-xs text-muted-foreground">
-              Adults included in the base price before extra-bed charges apply
+              Guests (adults and children) included in the base price before extra charges apply
             </p>
           </div>
 
@@ -218,7 +218,7 @@ export function RoomTypeForm({
               placeholder="Same as extra bed"
             />
             <p className="text-xs text-muted-foreground">
-              Charged per night for every child aged 6–11; ages 1–5 stay free. Empty = extra bed price, 0 = free
+              Charged per night for each child aged 6–11 beyond standard occupancy; ages 1–5 stay free. Empty = extra bed price, 0 = free
             </p>
           </div>
         </div>

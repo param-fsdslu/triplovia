@@ -139,20 +139,21 @@ export const CHILD_MAX_AGE = 11
 export interface GuestChargeRoom {
   /** Number of rooms booked of this room type */
   qty: number
-  /** Adults included in base_price per room (room_types.standard_occupancy) */
+  /** Guests included in base_price per room, adults and children together (room_types.standard_occupancy) */
   standardOccupancy: number
-  /** Per adult a night beyond the included adults (room_types.extra_bed_price) */
+  /** Per adult a night beyond the included guests (room_types.extra_bed_price) */
   extraBedPrice: number
-  /** Per child aged 6–11 a night, every such child (room_types.child_price); unset = extraBedPrice */
+  /** Per child aged 6–11 a night beyond the included guests (room_types.child_price); unset = extraBedPrice */
   childPrice?: number | null
 }
 
 /**
- * Extra-guest charges for one room type's guests over a stay. Every child aged 6–11 pays the child
- * price a night (the extra-bed price when the room has no child price); children up to 5 stay free.
- * The room rate includes qty × standardOccupancy adults; each adult beyond them pays extraBedPrice a
- * night. An unknown age (null: search results, the hotel page, an age not picked yet) counts as 6–11,
- * so estimates never come out low.
+ * Extra-guest charges for one room type's guests over a stay. The room rate includes
+ * qty × standardOccupancy guests, adults and children together: adults take those places first, then
+ * children aged 6–11, so 3 adults + 1 child in a room for 4 pay nothing extra. Each adult beyond them
+ * pays extraBedPrice a night, each child aged 6–11 beyond them the child price (the extra-bed price
+ * when the room has no child price); children up to 5 always stay free. An unknown age (null: search
+ * results, the hotel page, an age not picked yet) counts as 6–11, so estimates never come out low.
  */
 export function calculateGuestCharges(
   room: GuestChargeRoom,
@@ -164,8 +165,10 @@ export function calculateGuestCharges(
   // 12 and over (older links) pay as adults
   const adultGuests = adults + ages.filter((age) => age !== null && age > CHILD_MAX_AGE).length
   const payingChildren = ages.filter((age) => age === null || (age >= CHILD_PRICE_MIN_AGE && age <= CHILD_MAX_AGE)).length
-  const extraAdults = Math.max(0, adultGuests - Math.max(0, room.qty * room.standardOccupancy))
-  const extraChildren = payingChildren
+  const included = Math.max(0, room.qty * (Number(room.standardOccupancy) || 0))
+  const extraAdults = Math.max(0, adultGuests - included)
+  // The included places the adults leave free go to children aged 6–11
+  const extraChildren = Math.max(0, payingChildren - Math.max(0, included - adultGuests))
   const childPrice = room.childPrice == null ? room.extraBedPrice : room.childPrice
   const extraBed = extraAdults * (Number(room.extraBedPrice) || 0) * nights
   const child = extraChildren * (Number(childPrice) || 0) * nights

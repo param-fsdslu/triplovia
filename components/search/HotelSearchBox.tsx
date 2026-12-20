@@ -10,6 +10,8 @@
  * On /hotels it starts from the URL (`initial`) and keeps the sidebar filters when searching
  * again (`keepFilters`); price or stay types changed in HotelFilters flow back in through `initial`.
  * `compact` drops the price tile and stay-type chips (the /hotels sidebar filters cover those).
+ * `autoSearch` (/hotels): the results follow each finished change, no Search press needed: a
+ * destination picked, a check-out date picked, or the guests popup closed.
  */
 import { createContext, useContext, useEffect, useState, useTransition, type ComponentType, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
@@ -182,9 +184,11 @@ export interface HotelSearchBoxProps {
   keepFilters?: boolean
   /** Destination, dates and guests only; price and stay type are left as they are in the URL */
   compact?: boolean
+  /** Search again as soon as a field is changed (the /hotels box), without pressing Search */
+  autoSearch?: boolean
 }
 
-export function HotelSearchBox({ initial, keepFilters = false, compact = false }: HotelSearchBoxProps = {}) {
+export function HotelSearchBox({ initial, keepFilters = false, compact = false, autoSearch = false }: HotelSearchBoxProps = {}) {
   const router = useRouter()
   // True from Search until the results page has rendered (spinner in the button)
   const [searching, startSearch] = useTransition()
@@ -283,44 +287,85 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
     setDateRange(checkIn, day)
     setDateError(false)
     setDatesOpen(false)
+    searchNow(destination)
   }
 
   const toggleStayType = (value: string) =>
     setStayTypes((current) => (current.includes(value) ? current.filter((v) => v !== value) : [...current, value]))
 
-  const handleSearch = () => {
-    if (searching) return
-    if (!checkIn || !checkOut) {
-      setDateError(true)
-      setDatesOpen(true)
+  /**
+   * Opens the results for what the box shows. Reads dates and guests from the store, so a change
+   * made in the same click counts. `auto` (a field changed, `autoSearch`): nothing is flagged while
+   * dates or ages are still missing, the URL is replaced (no history step per change) at the same
+   * scroll position, and nothing happens when the results already show this search.
+   */
+  const runSearch = (place: Destination, auto: boolean) => {
+    const s = useSearchStore.getState()
+    if (!s.checkIn || !s.checkOut) {
+      if (!auto) {
+        setDateError(true)
+        setDatesOpen(true)
+      }
       return
     }
     setDateError(false)
     // Each child's age prices the stays (ages 6–11 pay the child rate), MakeMyTrip-style
-    if (!agesComplete) {
-      setAgesMissing(true)
-      setIsGuestOpen(true)
+    if (!s.childAges.every((age) => age != null)) {
+      if (!auto) {
+        setAgesMissing(true)
+        setIsGuestOpen(true)
+      }
       return
     }
 
     const params = new URLSearchParams(keepFilters ? window.location.search : '')
     const put = (key: string, value: string | number | undefined) =>
       value === undefined || value === '' ? params.delete(key) : params.set(key, String(value))
-    put('location', destination.name)
-    put('checkIn', format(checkIn, 'yyyy-MM-dd'))
-    put('checkOut', format(checkOut, 'yyyy-MM-dd'))
-    put('adults', adults)
-    put('children', children || undefined)
-    put('ages', children ? childAgesParam(childAges) : undefined)
-    put('rooms', rooms)
-    put('pets', pets ? 1 : undefined)
+    put('location', place.name)
+    put('checkIn', format(s.checkIn, 'yyyy-MM-dd'))
+    put('checkOut', format(s.checkOut, 'yyyy-MM-dd'))
+    put('adults', s.adults)
+    put('children', s.children || undefined)
+    put('ages', s.children ? childAgesParam(s.childAges) : undefined)
+    put('rooms', s.rooms)
+    put('pets', s.pets ? 1 : undefined)
     if (!compact) {
       put('minPrice', price.min)
       put('maxPrice', price.max)
       put('propertyType', stayTypes.join(','))
     }
 
-    startSearch(() => router.push(`/hotels?${params.toString()}`))
+    const url = `/hotels?${params.toString()}`
+    if (!auto) {
+      startSearch(() => router.push(url))
+      return
+    }
+    if (params.toString() === new URLSearchParams(window.location.search).toString()) return
+    startSearch(() => router.replace(url, { scroll: false }))
+  }
+
+  const handleSearch = () => {
+    if (!searching) runSearch(destination, false)
+  }
+
+  /** `autoSearch`: the results follow a finished change */
+  const searchNow = (place: Destination) => {
+    if (autoSearch) runSearch(place, true)
+  }
+
+  // The guests popup: on /hotels, closing it searches with the new guests; it stays open (like Apply)
+  // while a child's age is missing, since the ages price the stays
+  const changeGuestsOpen = (open: boolean) => {
+    if (open || !autoSearch) {
+      setIsGuestOpen(open)
+      return
+    }
+    if (!agesComplete) {
+      setAgesMissing(true)
+      return
+    }
+    setIsGuestOpen(false)
+    searchNow(destination)
   }
 
   return (
@@ -336,7 +381,10 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
           {/* Destination: searchable (places with stays, and stays by name) */}
           <DestinationPicker
             value={destination}
-            onChange={setDestination}
+            onChange={(place) => {
+              setDestination(place)
+              searchNow(place)
+            }}
             onPickStay={(slug) => router.push(`/hotels/${slug}`)}
             className={cn(fieldClass, 'col-span-2 lg:col-span-1')}
           >
@@ -420,7 +468,7 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
           </Popover>
 
           {/* Rooms & guests */}
-          <Popover open={isGuestOpen} onOpenChange={setIsGuestOpen}>
+          <Popover open={isGuestOpen} onOpenChange={changeGuestsOpen}>
             <PopoverTrigger asChild>
               <button type="button" className={cn(fieldClass, compact && 'col-span-2 lg:col-span-1')}>
                 <Tile icon={Users} label="Rooms & Guests" sub={guestBreakdown}>
@@ -502,7 +550,7 @@ export function HotelSearchBox({ initial, keepFilters = false, compact = false }
                       setAgesMissing(true)
                       return
                     }
-                    setIsGuestOpen(false)
+                    changeGuestsOpen(false)
                   }}
                 >
                   Apply

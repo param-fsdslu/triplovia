@@ -14,7 +14,7 @@ export interface OccupancyRoom {
   max_adults?: number | null
   max_children?: number | null
   max_occupancy?: number | null
-  /** Adults the room rate includes; more pay the extra-bed price (splitGuests fills these first) */
+  /** Guests the room rate includes, adults first, then children aged 6–11; more pay extra (splitGuests fills these with adults first) */
   standard_occupancy?: number | null
 }
 
@@ -48,7 +48,7 @@ export function fitGuests(room: OccupancyRoom, qty: number, guests: RoomGuests):
   return { adults, children }
 }
 
-/** Adults a room's rate includes (as partyNightlyPrice charges them) */
+/** Guests a room's rate includes (as partyNightlyPrice charges them) */
 function includedAdults(room: OccupancyRoom) {
   return Number(room.standard_occupancy) || Number(room.max_occupancy) || 2
 }
@@ -203,8 +203,9 @@ export interface PricedRoom extends OccupancyRoom {
 
 /**
  * A night of the party's stay in this room type: the rooms incl. taxes & fees, plus the extra-guest
- * charges (extra beds for adults beyond the included ones, the child price for children aged 6–11,
- * by the ages picked in the guests picker; an unknown age counts as 6–11), as the review page charges them.
+ * charges for guests beyond the ones the rate includes (extra beds for adults, the child price for
+ * children aged 6–11, by the ages picked in the guests picker; an unknown age counts as 6–11), as the
+ * review page charges them.
  */
 export function partyNightlyPrice(room: PricedRoom, rooms: number, party: RoomGuests & { childAges?: Array<number | null> }) {
   const roomsPrice = getInclusivePrice(room.current_price ?? room.base_price, room.gst_rate) * rooms
