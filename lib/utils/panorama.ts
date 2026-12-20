@@ -6,34 +6,16 @@
  */
 
 import type { HotelPanorama } from '@/lib/types/hotel'
+import { UPLOAD_MAX_BYTES, loadImage, toJpeg } from '@/lib/utils/photo-upload'
 
 export const PANORAMA_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 /** Under next.config.ts serverActions.bodySizeLimit (3 MB), leaving room for the form fields */
-export const PANORAMA_MAX_BYTES = Math.floor(2.8 * 1024 * 1024)
+export const PANORAMA_MAX_BYTES = UPLOAD_MAX_BYTES
 
 const MAX_WIDTH = 4096
 const MIN_WIDTH = 2000
 const WIDTHS = [MAX_WIDTH, 3072, 2048]
 const QUALITIES = [0.88, 0.8, 0.72, 0.64]
-
-function loadImage(file: File): Promise<HTMLImageElement> {
-  const url = URL.createObjectURL(file)
-  const img = new Image()
-  img.src = url
-  return img
-    .decode()
-    .then(() => img)
-    .catch(() => {
-      throw new Error('This file could not be read as an image.')
-    })
-    .finally(() => URL.revokeObjectURL(url))
-}
-
-function toJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not encode the photo'))), 'image/jpeg', quality)
-  )
-}
 
 /** Returns an upload-ready JPEG of the panorama, or throws a message for the admin */
 export async function preparePanorama(file: File): Promise<File> {

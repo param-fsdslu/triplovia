@@ -19,6 +19,7 @@ import { Save, Eye, ImageIcon, X, MapPin } from '@/components/icons'
 import Image from 'next/image'
 import { ADMIN_PATH } from '@/lib/config/admin-path'
 import { cleanCity, sameCity } from '@/lib/utils/blog-city'
+import { fitPhotoForUpload } from '@/lib/utils/photo-upload'
 
 interface BlogFormProps {
   blog?: Blog
@@ -90,8 +91,17 @@ export function BlogForm({ blog, cityOptions = [] }: BlogFormProps) {
     setImageUploading(true)
     setError('')
 
+    const upload = await fitPhotoForUpload(file).catch((error: Error) => {
+      setError(error.message)
+      return null
+    })
+    if (!upload) {
+      setImageUploading(false)
+      return
+    }
+
     const formData = new FormData()
-    formData.append('file', file)
+    formData.append('file', upload)
 
     const result = await uploadBlogImage(formData)
 

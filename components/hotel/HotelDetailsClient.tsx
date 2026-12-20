@@ -93,7 +93,7 @@ function parseReviewImageUrls(value: unknown): string[] {
 function stayCart(
   hotel: { id: string; slug: string; name: string; gst_rate?: number | null },
   lines: Array<{ room: { id: string; name: string; base_price: number; current_price?: number }; qty: number }>,
-  stay: { checkIn: Date | null | undefined; checkOut: Date | null | undefined; adults: number; children: number; childAges: Array<number | null>; pets: boolean }
+  stay: { checkIn: Date | null | undefined; checkOut: Date | null | undefined; adults: number; children: number; childAges: Array<number | null>; pets: boolean; rooms: number }
 ): CartStateData {
   return {
     hotel: { id: hotel.id, slug: hotel.slug, name: hotel.name, gstRate: hotel.gst_rate },
@@ -104,6 +104,7 @@ function stayCart(
     children: stay.children,
     childAges: stay.childAges,
     pets: stay.pets,
+    searchedRooms: stay.rooms,
   };
 }
 
@@ -158,9 +159,9 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
   const cartHotelId = useCartStore((s) => s.hotel?.id);
   const cartRooms = useCartStore((s) => s.rooms);
 
-  // The added rooms follow the dates and guests picked afterwards, so the cart bar on other pages
-  // and its checkout link carry the stay as it is now. One room type takes the rooms the new group
-  // needs; a mix keeps its rooms (the cart bar says when a guest has no place)
+  // The added rooms follow the dates, guests and rooms picked afterwards, so the cart bar on other
+  // pages and its checkout link carry the stay as it is now. One room type takes the rooms the new
+  // group needs; a mix keeps its rooms (the cart bar says when a guest has no place or rooms are missing)
   useEffect(() => {
     const cart = useCartStore.getState();
     if (!hotel || cart.hotel?.id !== hotel.id || cart.rooms.length === 0) return;
@@ -170,7 +171,10 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
       return room ? [{ room, qty: line.qty }] : [];
     });
     if (lines.length === 0) return;
-    const groupChanged = cart.adults !== searchAdults || cart.children !== searchChildren;
+    const groupChanged =
+      cart.adults !== searchAdults ||
+      cart.children !== searchChildren ||
+      (cart.searchedRooms != null && cart.searchedRooms !== searchRooms);
     if (groupChanged && lines.length === 1) {
       const fit = roomsForParty(lines[0].room, stay);
       if (!fit.error) lines[0] = { ...lines[0], qty: fit.rooms };
@@ -334,13 +338,15 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
         children: searchChildren,
         childAges: searchChildAges,
         pets: searchPets,
+        rooms: searchRooms,
       })
     );
   };
 
   // Add: into an empty cart, the rooms this group needs of that type (or as many as are left, to mix
-  // with another type); beside other rooms, the rooms the guests still without a place need (one
-  // more when everyone has a place). Adding a type already in the cart adds a room of it.
+  // with another type); beside other rooms, the rooms the guests still without a place need, and
+  // at least the rooms still missing from the number searched for (one more when nothing is
+  // missing). Adding a type already in the cart adds those rooms of it.
   const addRoom = (roomId: string) => {
     const room = roomTypes.find((r) => r.id === roomId);
     if (!room) return;
@@ -351,7 +357,9 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
       if (fit.reason === 'sold_out' || fit.reason === 'adults') return;
       qty = fit.error ? left : fit.rooms;
     } else {
-      qty = roomsToAdd(room, unplaced, left);
+      const inCart = cartLines.reduce((sum, line) => sum + line.qty, 0);
+      const missing = Math.min(searchRooms, searchAdults) - inCart;
+      qty = roomsToAdd(room, unplaced, Math.min(left, searchAdults - inCart), missing);
     }
     if (qty <= 0) return;
     const lines = cartLines.some((line) => line.room.id === roomId)

@@ -28,6 +28,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { fitPhotoForUpload } from '@/lib/utils/photo-upload'
 import { uploadBlogImage } from '@/lib/actions/blogs'
 import { useState, useCallback } from 'react'
 
@@ -91,8 +92,17 @@ export function RichTextEditor({ content, onChange, placeholder }: RichTextEdito
 
       setImageUploading(true)
 
+      const upload = await fitPhotoForUpload(file).catch((error: Error) => {
+        alert(error.message)
+        return null
+      })
+      if (!upload) {
+        setImageUploading(false)
+        return
+      }
+
       const formData = new FormData()
-      formData.append('file', file)
+      formData.append('file', upload)
 
       const result = await uploadBlogImage(formData)
 

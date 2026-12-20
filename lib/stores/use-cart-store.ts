@@ -38,6 +38,11 @@ export interface CartStateData {
   /** One per child (null = not picked) */
   childAges?: Array<number | null>
   pets: boolean
+  /**
+   * Rooms searched for (search box / StayGuestsPicker): checkout waits until that many are picked
+   * (missingRoomsError). Missing in carts saved before it existed.
+   */
+  searchedRooms?: number
 }
 
 interface CartActions {
@@ -56,6 +61,7 @@ const emptyCart: CartStateData = {
   children: 0,
   childAges: [],
   pets: false,
+  searchedRooms: undefined,
 }
 
 export const useCartStore = create<CartState>()(
@@ -68,7 +74,7 @@ export const useCartStore = create<CartState>()(
     {
       name: 'ht-booking-cart',
       version: 1,
-      partialize: ({ hotel, rooms, checkIn, checkOut, adults, children, childAges, pets }) => ({
+      partialize: ({ hotel, rooms, checkIn, checkOut, adults, children, childAges, pets, searchedRooms }) => ({
         hotel,
         rooms,
         checkIn,
@@ -77,6 +83,7 @@ export const useCartStore = create<CartState>()(
         children,
         childAges,
         pets,
+        searchedRooms,
       }),
     }
   )
@@ -132,7 +139,7 @@ export function leaveEmptyCart(hotelId: string, signedIn?: unknown) {
   if (signedIn) removeSavedStay(hotelId).catch(() => {})
 }
 
-/** Puts the cart's dates and guests into the search box, so its hotel page opens on that stay */
+/** Puts the cart's dates, guests and rooms searched into the search box, so its hotel page opens on that stay */
 export function applyCartStay() {
   const cart = useCartStore.getState()
   const dates = upcomingCartDates(cart)
@@ -142,4 +149,5 @@ export function applyCartStay() {
   search.setChildren(cart.children)
   search.setChildAges(cart.childAges ?? [])
   search.setPets(cart.pets)
+  if (cart.searchedRooms) search.setRooms(Math.min(cart.searchedRooms, Math.max(1, cart.adults)))
 }

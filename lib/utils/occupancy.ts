@@ -101,12 +101,22 @@ export function unplacedGuests(
 }
 
 /**
+ * The guest picked fewer rooms than they searched for (Rooms in the search box / StayGuestsPicker),
+ * e.g. 2 family rooms that take all 5 guests of a 3-room search: what's missing, or null
+ */
+export function missingRoomsError(picked: number, searched: number | null | undefined): string | null {
+  const missing = Math.max(0, (Number(searched) || 0) - picked)
+  if (missing === 0) return null
+  return `You searched for ${searched} rooms: add ${missing === 1 ? '1 more room' : `${missing} more rooms`}`
+}
+
+/**
  * Why a mix of rooms can't be booked for the party, or null when it can: every room needs an
- * adult, and every guest a place
+ * adult, every guest a place, and the rooms searched for (`party.rooms`, when given) are all picked
  */
 export function selectionError(
   selections: Array<{ room: OccupancyRoom; qty: number }>,
-  party: RoomGuests
+  party: RoomGuests & { rooms?: number }
 ): string | null {
   const rooms = selections.reduce((sum, s) => sum + s.qty, 0)
   if (rooms === 0) return 'Pick a room'
@@ -116,14 +126,15 @@ export function selectionError(
   const left = unplacedGuests(selections, party)
   const guests = left.adults + left.children
   if (guests > 0) return `Add a room for ${guests} more ${guests === 1 ? 'guest' : 'guests'}`
-  return null
+  return missingRoomsError(rooms, party.rooms)
 }
 
 /**
  * Rooms of this type to add towards a mix for the guests not placed yet: as many as they need, at
- * most `available`; one when everyone already has a place (an extra room)
+ * most `available`; one when everyone already has a place (an extra room). `atLeast`: the rooms
+ * still missing from the number searched for, so one Add makes up the count.
  */
-export function roomsToAdd(room: OccupancyRoom, guests: RoomGuests, available: number): number {
+export function roomsToAdd(room: OccupancyRoom, guests: RoomGuests, available: number, atLeast = 0): number {
   const perRoom = occupancyLimits(room, 1)
   const need =
     guests.adults + guests.children > 0
@@ -134,7 +145,7 @@ export function roomsToAdd(room: OccupancyRoom, guests: RoomGuests, available: n
           Math.ceil((guests.adults + guests.children) / perRoom.total)
         )
       : 1
-  return Math.max(0, Math.min(need, available))
+  return Math.max(0, Math.min(Math.max(need, atLeast), available))
 }
 
 /** Why these guests don't fit the room type, or null when they do */

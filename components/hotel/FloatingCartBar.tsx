@@ -19,6 +19,7 @@ import {
   useCartHydration,
   useCartStore,
 } from '@/lib/stores/use-cart-store'
+import { missingRoomsError } from '@/lib/utils/occupancy'
 
 const HIDDEN_ON = /^\/(hotels\/[^/]+|payment)(\/|$)/
 
@@ -32,7 +33,7 @@ export function FloatingCartBar() {
   // Pending until the review page is on screen: the checkout button shows a spinner meanwhile
   const [checkingOut, startCheckout] = useTransition()
   const cart = useCartStore(
-    useShallow(({ hotel, rooms, checkIn, checkOut, adults, children, pets }) => ({
+    useShallow(({ hotel, rooms, checkIn, checkOut, adults, children, pets, searchedRooms }) => ({
       hotel,
       rooms,
       checkIn,
@@ -40,6 +41,7 @@ export function FloatingCartBar() {
       adults,
       children,
       pets,
+      searchedRooms,
     }))
   )
 
@@ -51,6 +53,15 @@ export function FloatingCartBar() {
   const staySummary = dates
     ? `${day(dates.checkIn)} – ${day(dates.checkOut)} · ${guests} ${guests === 1 ? 'guest' : 'guests'}`
     : undefined
+  // Fewer rooms than searched for: checkout waits, the summary goes back to the hotel's rooms
+  const problem = missingRoomsError(
+    cart.rooms.reduce((sum, r) => sum + r.qty, 0),
+    cart.searchedRooms
+  )
+  const backToRooms = () => {
+    applyCartStay()
+    router.push(`/hotels/${hotel.slug}#rooms`)
+  }
 
   return (
     <>
@@ -61,13 +72,11 @@ export function FloatingCartBar() {
         rooms={cart.rooms.map((r) => ({ id: r.id, name: r.name, base_price: r.price, gst_rate: hotel.gstRate }))}
         cart={new Map(cart.rooms.map((r) => [r.id, r.qty]))}
         staySummary={staySummary}
-        onEdit={() => {
-          applyCartStay()
-          router.push(`/hotels/${hotel.slug}#rooms`)
-        }}
+        problem={problem ?? undefined}
+        onEdit={backToRooms}
         onClear={() => leaveEmptyCart(hotel.id, true)}
         checkingOut={checkingOut}
-        onCheckout={() => startCheckout(() => router.push(cartCheckoutHref(cart)))}
+        onCheckout={() => (problem ? backToRooms() : startCheckout(() => router.push(cartCheckoutHref(cart))))}
       />
     </>
   )

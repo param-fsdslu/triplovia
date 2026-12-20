@@ -86,7 +86,7 @@ export default function AboutPage() {
               <h1 className="text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.6rem]">
                 Your trusted travel partner
                 <br />
-                <span className="text-gold">on the Karnataka coast.</span>
+                on the Karnataka coast.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">
                 Triplovia makes it easy to discover, book and enjoy the best hotels, homestays and experiences across
@@ -95,7 +95,7 @@ export default function AboutPage() {
               <div className="mt-8 flex flex-wrap gap-3 [text-shadow:none]">
                 <Link
                   href="/hotels"
-                  className="group inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-sm font-semibold text-secondary transition-colors hover:bg-white"
+                  className="group inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-secondary transition-colors hover:bg-mint"
                 >
                   Explore stays
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />

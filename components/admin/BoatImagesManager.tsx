@@ -12,6 +12,7 @@ import {
 import { uploadBoatImage, deleteBoatImage } from '@/lib/actions/boat-admin'
 import { Plus, Trash2, Image as ImageIcon, Upload } from '@/components/icons'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { PHOTO_MAX_BYTES, fitPhotoForUpload } from '@/lib/utils/photo-upload'
 
 interface BoatImagesManagerProps {
   boatId: string
@@ -33,7 +34,7 @@ export function BoatImagesManager({ boatId, images }: BoatImagesManagerProps) {
     if (!file) return
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
     if (!allowedTypes.includes(file.type)) { alert('Invalid file type. Only JPEG, PNG, and WebP allowed.'); return }
-    if (file.size > 5 * 1024 * 1024) { alert('File size exceeds 5MB.'); return }
+    if (file.size > PHOTO_MAX_BYTES) { alert('File size exceeds 5MB.'); return }
     setSelectedFile(file)
     const reader = new FileReader()
     reader.onloadend = () => setPreviewUrl(reader.result as string)
@@ -44,8 +45,14 @@ export function BoatImagesManager({ boatId, images }: BoatImagesManagerProps) {
     if (!selectedFile) { alert('Please select an image file'); return }
     setIsUploading(true)
     try {
+      const file = await fitPhotoForUpload(selectedFile).catch((error: Error) => {
+        alert(error.message)
+        return null
+      })
+      if (!file) return
+
       const formData = new FormData()
-      formData.append('file', selectedFile)
+      formData.append('file', file)
       formData.append('altText', newImage.altText)
       formData.append('displayOrder', newImage.displayOrder.toString())
       const result = await uploadBoatImage(boatId, formData)

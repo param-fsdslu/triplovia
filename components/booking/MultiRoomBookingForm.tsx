@@ -351,6 +351,8 @@ export function MultiRoomBookingForm({
       children: numChildren,
       childAges: childrenAges,
       pets: withPets,
+      // The rooms on this page are the stay now (Back to hotel opens the guests picker on that many)
+      searchedRooms: cartRooms.reduce((sum, r) => sum + r.qty, 0),
     })
     // cartKey covers everything the cart holds
     // eslint-disable-next-line react-hooks/exhaustive-deps

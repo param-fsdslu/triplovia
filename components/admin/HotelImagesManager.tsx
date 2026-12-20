@@ -17,6 +17,7 @@ import {
 import { uploadHotelImage, deleteHotelImage } from '@/lib/actions/admin'
 import { Plus, Trash2, Image as ImageIcon, Upload } from '@/components/icons'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { PHOTO_MAX_BYTES, fitPhotoForUpload } from '@/lib/utils/photo-upload'
 
 interface HotelImage {
   id: string
@@ -54,9 +55,8 @@ export function HotelImagesManager({ hotelId, images }: HotelImagesManagerProps)
       return
     }
 
-    // Validate file size (max 5MB)
-    const maxSize = 5 * 1024 * 1024 // 5MB
-    if (file.size > maxSize) {
+    // Validate file size (max 5MB; photos over 2.8MB are shrunk before upload)
+    if (file.size > PHOTO_MAX_BYTES) {
       alert('File size exceeds 5MB. Please choose a smaller image.')
       return
     }
@@ -79,8 +79,14 @@ export function HotelImagesManager({ hotelId, images }: HotelImagesManagerProps)
 
     setIsUploading(true)
     try {
+      const file = await fitPhotoForUpload(selectedFile).catch((error: Error) => {
+        alert(error.message)
+        return null
+      })
+      if (!file) return
+
       const formData = new FormData()
-      formData.append('file', selectedFile)
+      formData.append('file', file)
       formData.append('altText', newImage.altText)
       formData.append('displayOrder', newImage.displayOrder.toString())
 

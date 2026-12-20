@@ -205,6 +205,11 @@ export function RoomComparison({ rooms, party, nights = 0, cart, cartGuests, unp
   const cartRooms = Array.from(cart.values()).reduce((sum, qty) => sum + qty, 0);
   const guestsWithoutRoom = unplaced.adults + unplaced.children;
   const partyGuests = party.adults + party.children;
+  // Rooms searched for but not in the cart yet (checkout waits for them: missingRoomsError)
+  const roomsMissing = Math.max(0, Math.min(party.rooms, party.adults) - cartRooms);
+  /** "Room 3 of the 3 you searched" / "Rooms 2–3 of the 3 you searched" */
+  const roomsOfSearch = (add: number) =>
+    `${add === 1 ? `Room ${cartRooms + 1}` : `Rooms ${cartRooms + 1}–${cartRooms + add}`} of the ${party.rooms} you searched`;
   /** Children's ages for the last `count` children (the ones without a room come last) */
   const lastAges = (count: number) => (party.childAges ?? []).slice(Math.max(0, party.children - count), party.children);
 
@@ -230,17 +235,26 @@ export function RoomComparison({ rooms, party, nights = 0, cart, cartGuests, unp
         guests: { ...guests, childAges: (party.childAges ?? []).slice(0, guests.children) },
         inCart,
         canAddMore,
-        note: `Fits ${placed} of your ${partyGuests} guests`,
+        // Everyone fits but too few rooms are left (e.g. 2 family rooms for a 3-room search): say so
+        note: placed >= partyGuests ? `${left} of the ${party.rooms} rooms you searched` : `Fits ${placed} of your ${partyGuests} guests`,
       };
     }
-    // Beside other rooms: for the guests still without a place, or one more room
+    // Beside other rooms: for the guests still without a place, the rooms still missing from the
+    // number searched for, or one more room
     if (cartRooms >= party.adults) {
       return { rooms: 1, guests: { adults: 1, children: 0 }, inCart, canAddMore, blocked: 'Every room needs an adult' };
     }
     if (guestsWithoutRoom === 0) {
-      return { rooms: 1, guests: { adults: 1, children: 0 }, inCart, canAddMore, note: 'Extra room for your group' };
+      const add = Math.max(1, Math.min(roomsMissing, left));
+      return {
+        rooms: add,
+        guests: { adults: add, children: 0 },
+        inCart,
+        canAddMore,
+        note: roomsMissing > 0 ? roomsOfSearch(add) : 'Extra room for your group',
+      };
     }
-    const add = Math.max(1, roomsToAdd(room, unplaced, left));
+    const add = Math.max(1, roomsToAdd(room, unplaced, Math.min(left, party.adults - cartRooms), roomsMissing));
     const guests = fitGuests(room, add, unplaced);
     const placed = guests.adults + guests.children;
     return {
