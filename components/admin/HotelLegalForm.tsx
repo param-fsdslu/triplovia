@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Loader2 } from '@/components/icons'
 import { updateHotelLegal } from '@/lib/actions/admin/hotel-legal'
+import { isValidPan } from '@/lib/utils/property-listing'
 import { GST_COMPANY_ADDRESS_MAX, GST_COMPANY_NAME_MAX, HOTEL_GST_RATE_MAX, isValidGstin, normalizeGstin } from '@/lib/utils'
 
 interface HotelLegalFormProps {
@@ -20,14 +21,16 @@ interface HotelLegalFormProps {
   legalName?: string | null
   legalAddress?: string | null
   gstRate?: number | null
+  panNumber?: string | null
 }
 
-export function HotelLegalForm({ hotelId, gstNumber, legalName, legalAddress, gstRate }: HotelLegalFormProps) {
+export function HotelLegalForm({ hotelId, gstNumber, legalName, legalAddress, gstRate, panNumber }: HotelLegalFormProps) {
   const [form, setForm] = useState({
     gstNumber: gstNumber ?? '',
     legalName: legalName ?? '',
     legalAddress: legalAddress ?? '',
     gstRate: gstRate == null ? '' : String(gstRate),
+    panNumber: panNumber ?? '',
   })
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [saving, startSaving] = useTransition()
@@ -38,6 +41,7 @@ export function HotelLegalForm({ hotelId, gstNumber, legalName, legalAddress, gs
   }
 
   const gstinError = form.gstNumber.trim() && !isValidGstin(form.gstNumber) ? 'Enter a valid 15-character GSTIN' : null
+  const panError = form.panNumber.trim() && !isValidPan(form.panNumber) ? 'Enter a valid 10-character PAN' : null
   const rate = Number(form.gstRate)
   const rateError =
     form.gstRate.trim() && (!Number.isFinite(rate) || rate < 0 || rate > HOTEL_GST_RATE_MAX)
@@ -46,7 +50,7 @@ export function HotelLegalForm({ hotelId, gstNumber, legalName, legalAddress, gs
 
   const save = (e: React.FormEvent) => {
     e.preventDefault()
-    if (gstinError || rateError) return
+    if (gstinError || rateError || panError) return
     startSaving(async () => {
       const result = await updateHotelLegal(hotelId, form)
       setMessage(result.success ? { ok: true, text: 'Legal details saved' } : { ok: false, text: result.error || 'Could not save' })
@@ -90,6 +94,21 @@ export function HotelLegalForm({ hotelId, gstNumber, legalName, legalAddress, gs
       </div>
 
       <div className="space-y-2">
+        <Label htmlFor="legal-pan">PAN number</Label>
+        <Input
+          id="legal-pan"
+          value={form.panNumber}
+          onChange={set('panNumber')}
+          placeholder="ABCDE1234F"
+          maxLength={14}
+          autoComplete="off"
+          className="uppercase placeholder:normal-case"
+          aria-invalid={!!panError}
+        />
+        {panError && <p className="text-xs text-destructive">{panError}</p>}
+      </div>
+
+      <div className="space-y-2">
         <Label htmlFor="legal-name">Legal name</Label>
         <Input
           id="legal-name"
@@ -113,7 +132,7 @@ export function HotelLegalForm({ hotelId, gstNumber, legalName, legalAddress, gs
       </div>
 
       <div className="flex items-center gap-3">
-        <Button type="submit" disabled={saving || !!gstinError || !!rateError} className="gap-2">
+        <Button type="submit" disabled={saving || !!gstinError || !!rateError || !!panError} className="gap-2">
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {saving ? 'Saving…' : 'Save legal details'}
         </Button>

@@ -2,7 +2,8 @@
 
 import { hotelPolicyText, isHotelCancellationPolicy } from '@/lib/config/hotel-cancellation-policy'
 
-import { createClient } from '@/lib/db/server'
+import { bunnyDocumentFiles, listHotelDocuments, removeDocumentFiles } from '@/lib/db/hotel-documents'
+import { createAdminClient, createClient } from '@/lib/db/server'
 import { requireAdmin, requireSuperAdmin, getAdminHotelAccess } from '@/lib/utils/admin'
 import { revalidatePath } from 'next/cache'
 import { requireHotelAdminPermission, verifyHotelAccess } from './_helpers'
@@ -352,13 +353,22 @@ export async function deleteHotel(hotelId: string) {
       }
     }
 
-    const { error } = await db
+    // Rows go with the hotel, but the papers' files (PAN card etc.) are in Bunny: note them first
+    const documents = await listHotelDocuments(createAdminClient(), hotelId)
+
+    // Asks for the row back, so files are only removed when this admin really deleted the hotel
+    const { data: deleted, error } = await db
       .from('hotels')
       .delete()
       .eq('id', hotelId)
+      .select('id')
 
     if (error) {
       throw new Error(error.message)
+    }
+    if (documents.length && deleted?.length) {
+      const failed = await removeDocumentFiles(bunnyDocumentFiles(), documents)
+      if (failed) serverLog.error(`${failed} document file(s) of deleted hotel ${hotelId} are still in Bunny Storage`)
     }
 
     revalidatePath(`${ADMIN_PATH}/hotels`)

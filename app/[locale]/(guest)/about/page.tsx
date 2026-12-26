@@ -63,8 +63,8 @@ const POLICIES: Array<{ icon: LucideIcon; label: string; text: string; href: str
 
 export default function AboutPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <Navbar transparent={false} />
+    <div className="flex min-h-screen flex-col bg-card">
+      <Navbar transparent={false} white />
 
       <main className="grow pt-16 sm:pt-[72px]">
         {/* ── Intro over the beach photo: a cover like the blog post page's (not full screen, by request) ── */}
@@ -141,12 +141,12 @@ export default function AboutPage() {
         </section>
 
         {/* ── How it works ──────────────────────────────────── */}
-        <section className="border-y border-border bg-card py-14 sm:py-20">
+        <section className="pb-14 sm:pb-20">
           <div className="page-container">
             <SectionHeader title="From search to check-in" />
             <ol className="grid gap-5 md:grid-cols-3">
               {STEPS.map(({ icon: Icon, title, description }, i) => (
-                <li key={title} className="relative rounded-3xl border border-border bg-background p-6">
+                <li key={title} className="relative rounded-3xl border border-border bg-card p-6">
                   <span className="absolute right-6 top-6 text-4xl font-extrabold leading-none text-border">
                     {String(i + 1).padStart(2, '0')}
                   </span>
@@ -162,7 +162,7 @@ export default function AboutPage() {
         </section>
 
         {/* ── Values ────────────────────────────────────────── */}
-        <section className="py-14 sm:py-20">
+        <section className="pb-14 sm:pb-20">
           <div className="page-container">
             <SectionHeader title="Our values" />
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

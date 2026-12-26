@@ -84,22 +84,23 @@ export function FeaturedStayCard({
       <div className="absolute inset-0 -z-10 bg-linear-to-t from-black/80 via-black/35 to-transparent" />
       <div className="absolute inset-x-0 top-0 -z-10 h-24 bg-linear-to-b from-black/35 to-transparent" />
 
-      {/* "Featured": a gold ribbon tight across the top-left corner, like the rooms' "Best Value"
-          (hotel/RoomComparison); the card clips its ends. Its centre sits on the corner's diagonal */}
+      {/* "Featured": a flat gold ribbon across the top-left corner with a fine line inside each edge;
+          the card clips its ends. Its centre sits on the corner's diagonal */}
       {hotel.is_featured && (
         <span
-          className="pointer-events-none absolute -left-[38px] top-[22px] z-20 flex h-6 w-36 -rotate-45 items-center justify-center
-                     bg-gold bg-linear-to-b from-white/25 to-transparent text-[10px] font-extrabold uppercase leading-none
-                     tracking-wider text-primary shadow-[0_2px_6px_rgba(0,0,0,0.3)]"
+          className="pointer-events-none absolute -left-11 top-[22px] z-20 flex h-7 w-40 -rotate-45 items-center justify-center
+                     bg-gold text-[10px] font-extrabold uppercase leading-none tracking-wider text-secondary
+                     shadow-[0_2px_8px_rgba(0,0,0,0.35)] before:absolute before:inset-x-0 before:inset-y-[3px]
+                     before:border-y before:border-secondary/30 before:content-['']"
         >
           Featured
         </span>
       )}
 
-      {/* Top row: type chip (moved clear of the ribbon) + wishlist */}
-      <div className={cn('absolute right-4 top-4 z-10 flex items-start justify-between', hotel.is_featured ? 'left-[4.75rem]' : 'left-4')}>
+      {/* Top row: stay type as plain text (moved clear of the ribbon) + wishlist */}
+      <div className={cn('absolute right-4 top-4 z-10 flex items-center justify-between', hotel.is_featured ? 'left-[5.5rem]' : 'left-4')}>
         {type && (
-          <span className="rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-md">
+          <span className="text-xs font-bold uppercase tracking-[0.12em] text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.7)]">
             {type}
           </span>
         )}

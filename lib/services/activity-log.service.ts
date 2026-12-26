@@ -210,6 +210,8 @@ const FIELD_LABELS: Record<string, string> = {
   meta_description: 'SEO description',
   published_at: 'Publish date',
   owner_id: 'Owner',
+  pan_number: 'PAN',
+  gst_number: 'GSTIN',
 }
 
 const IGNORED_FIELDS = new Set(['id', 'updated_at', 'created_at', 'slug'])

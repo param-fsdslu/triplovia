@@ -85,7 +85,7 @@ export function Footer({ className }: { className?: string } = {}) {
                 </li>
               ))}
               <li>
-                <ListPropertyButton className={`${linkClass} text-left`}>List your property</ListPropertyButton>
+                <ListPropertyButton className={linkClass}>List your property</ListPropertyButton>
               </li>
             </ul>
           </div>

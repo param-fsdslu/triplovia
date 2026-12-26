@@ -10,6 +10,7 @@ import { RoomTypesManager } from '@/components/admin/RoomTypesManager'
 import { MealPlansManager } from '@/components/admin/MealPlansManager'
 import { RoomInventoryManager } from '@/components/admin/RoomInventoryManager'
 import { RoomPricingManager } from '@/components/admin/RoomPricingManager'
+import { ListingRequestCard } from '@/components/admin/ListingRequestCard'
 import { HotelLegalForm } from '@/components/admin/HotelLegalForm'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -43,6 +44,8 @@ export default async function EditHotelPage({
   return (
     <div className="space-y-6">
       <AdminPageHeader title="Edit Hotel" description={hotel.name} backHref={`${ADMIN_PATH}/hotels`} />
+
+      <ListingRequestCard hotel={hotel} />
 
       <Tabs defaultValue="details" className="w-full">
         <TabsList>
@@ -208,6 +211,7 @@ export default async function EditHotelPage({
                 legalName={hotel.legal_name}
                 legalAddress={hotel.legal_address}
                 gstRate={hotel.gst_rate}
+                panNumber={hotel.pan_number}
               />
             </CardContent>
           </Card>

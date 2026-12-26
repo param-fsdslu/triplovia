@@ -1,13 +1,8 @@
-'use client'
-
-import { useState } from 'react'
 import { ArrowRight, Phone } from '@/components/icons'
-import { ListPropertyDialog } from '@/components/listing/ListPropertyDialog'
+import { ListPropertyButton } from '@/components/listing/ListPropertyButton'
 
 /** Deep Teal call-to-action card inviting owners to list their property */
 export function ListPropertyCta() {
-  const [open, setOpen] = useState(false)
-
   return (
     <section className="py-12 sm:py-16">
       <div className="page-container">
@@ -29,15 +24,13 @@ export function ListPropertyCta() {
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
+              <ListPropertyButton
                 className="group inline-flex items-center justify-center gap-2 rounded-full bg-gold px-5 py-3
                            text-sm font-semibold text-secondary transition-colors hover:bg-gold/90"
               >
                 List your property
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </button>
+              </ListPropertyButton>
               <a
                 href="tel:+919113887712"
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-white/25 px-5 py-3
@@ -50,8 +43,6 @@ export function ListPropertyCta() {
           </div>
         </div>
       </div>
-
-      <ListPropertyDialog open={open} onOpenChange={setOpen} />
     </section>
   )
 }

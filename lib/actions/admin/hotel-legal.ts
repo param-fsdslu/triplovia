@@ -13,6 +13,7 @@ import { requireHotelAdminPermission, verifyHotelAccess } from './_helpers'
 import { ADMIN_PATH } from '@/lib/config/admin-path'
 import { serverLog } from '@/lib/utils/server-log'
 import { diffChanges, logActivity, summarizeChanges } from '@/lib/services/activity-log.service'
+import { isValidPan, normalizePan } from '@/lib/utils/property-listing'
 import {
   GST_COMPANY_ADDRESS_MAX,
   GST_COMPANY_NAME_MAX,
@@ -25,6 +26,7 @@ export interface HotelLegalInput {
   gstNumber: string
   legalName: string
   legalAddress: string
+  panNumber: string
   /** Room GST percentage, e.g. "12"; empty = use the price slabs */
   gstRate: string
 }
@@ -38,10 +40,14 @@ export async function updateHotelLegal(hotelId: string, input: HotelLegalInput) 
     const gstNumber = normalizeGstin(String(input.gstNumber ?? ''))
     const legalName = String(input.legalName ?? '').trim()
     const legalAddress = String(input.legalAddress ?? '').trim()
+    const panNumber = normalizePan(String(input.panNumber ?? ''))
     const rateText = String(input.gstRate ?? '').trim()
 
     if (gstNumber && !isValidGstin(gstNumber)) {
       return { success: false, error: 'Enter a valid 15-character GSTIN' }
+    }
+    if (panNumber && !isValidPan(panNumber)) {
+      return { success: false, error: 'Enter a valid 10-character PAN' }
     }
     if (legalName.length > GST_COMPANY_NAME_MAX) {
       return { success: false, error: `Legal name can be up to ${GST_COMPANY_NAME_MAX} characters` }
@@ -63,6 +69,7 @@ export async function updateHotelLegal(hotelId: string, input: HotelLegalInput) 
       legal_name: legalName || null,
       legal_address: legalAddress || null,
       gst_rate: gstRate,
+      pan_number: panNumber || null,
     }
 
     const db = await createClient()

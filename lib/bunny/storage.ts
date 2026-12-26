@@ -24,6 +24,14 @@ export async function bunnyUpload(config: BunnyStorageConfig, objectPath: string
   }
 }
 
+/** Reads one object straight from the storage zone (not the CDN); null when it doesn't exist */
+export async function bunnyDownload(config: BunnyStorageConfig, objectPath: string): Promise<Buffer | null> {
+  const res = await fetch(apiUrl(config, objectPath), { headers: { AccessKey: config.password }, cache: 'no-store' })
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`Bunny Storage read failed (${res.status})`)
+  return Buffer.from(await res.arrayBuffer())
+}
+
 /** Deletes one object; a missing object is not an error */
 export async function bunnyRemove(config: BunnyStorageConfig, objectPath: string): Promise<void> {
   const res = await fetch(apiUrl(config, objectPath), {

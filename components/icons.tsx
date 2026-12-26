@@ -207,6 +207,7 @@ import { UmbrellaSimpleIcon as PhUmbrellaSimple } from '@phosphor-icons/react/di
 import { UsersThreeIcon as PhUsersThree } from '@phosphor-icons/react/dist/ssr/UsersThree'
 import { SwimmingPoolIcon as PhSwimmingPool } from '@phosphor-icons/react/dist/ssr/SwimmingPool'
 import { InstagramLogoIcon as PhInstagramLogo } from '@phosphor-icons/react/dist/ssr/InstagramLogo'
+import { ShareNetworkIcon as PhShareNetwork } from '@phosphor-icons/react/dist/ssr/ShareNetwork'
 import { FacebookLogoIcon as PhFacebookLogo } from '@phosphor-icons/react/dist/ssr/FacebookLogo'
 import { YoutubeLogoIcon as PhYoutubeLogo } from '@phosphor-icons/react/dist/ssr/YoutubeLogo'
 import { BankIcon as PhBank } from '@phosphor-icons/react/dist/ssr/Bank'
@@ -442,6 +443,7 @@ export const UsersThree = solid(PhUsersThree, 'UsersThree')
 export const WavesLadder = solid(PhSwimmingPool, 'WavesLadder')
 export const Whatsapp = solid(PhWhatsappLogo, 'Whatsapp')
 export const Instagram = solid(PhInstagramLogo, 'Instagram')
+export const Share2 = solid(PhShareNetwork, 'Share2')
 export const Facebook = solid(PhFacebookLogo, 'Facebook')
 export const Youtube = solid(PhYoutubeLogo, 'Youtube')
 export const Landmark = solid(PhBank, 'Landmark')

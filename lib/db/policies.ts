@@ -136,6 +136,9 @@ export const POLICIES: Record<string, Policy[]> = {
     { command: 'select', using: (row) => row.status === 'active' },
   ],
   hotel_images: hotelChildPolicies('hotel_id'),
+  // PAN cards etc.: never public, unlike the other hotel tables
+  hotel_documents: [{ command: 'all', using: superAdminOnly }],
+  hotel_document_chunks: [{ command: 'all', using: superAdminOnly }],
   hotel_panoramas: hotelChildPolicies('hotel_id'),
   hotel_amenities: hotelChildPolicies('hotel_id'),
   room_types: [

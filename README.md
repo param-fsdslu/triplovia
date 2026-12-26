@@ -122,7 +122,7 @@ components/
 ├── boat/                         # Boat detail components
 ├── reviews/                      # Review dialogs (hotel & boat)
 ├── payment/                      # RazorpayButton
-├── listing/                      # ListPropertyDialog
+├── listing/                      # ListPropertyWizard (/list-property form)
 ├── packages/                     # PackagesSection, PackageEnquiryDialog
 ├── navigation/                   # UserNav
 ├── profile/                      # Profile components

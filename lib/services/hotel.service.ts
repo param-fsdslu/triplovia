@@ -24,6 +24,7 @@ import { calculateRoomStayPricing, getMaxBookableDate, getRoomPriceForNight, get
 import type { StayCalendar, StayCalendarDay } from '@/lib/utils/stay-calendar';
 import { hotelDistrict, loadIndiaLocations } from '@/lib/utils/india-locations';
 import { serverLog } from '@/lib/utils/server-log'
+import { withoutPrivateColumns } from '@/lib/utils/hotel-private'
 
 export class HotelService {
   /**
@@ -404,7 +405,7 @@ export class HotelService {
         : undefined;
 
     return {
-      ...data,
+      ...withoutPrivateColumns(data),
       avg_rating: avgRating ? Math.round(avgRating * 10) / 10 : undefined,
       review_count: approvedReviews.length,
       starting_price: data.room_types?.length
@@ -498,7 +499,7 @@ export class HotelService {
     }
 
     return {
-      ...data,
+      ...withoutPrivateColumns(data),
       avg_rating: avgRating ? Math.round(avgRating * 10) / 10 : undefined,
       review_count: approvedReviews.length,
       starting_price: data.room_types?.length

@@ -43,6 +43,7 @@ import { getAmenityIcon } from '@/lib/utils/amenityIcons';
 import { FREE_CANCELLATION_HOURS } from '@/lib/config/cancellation-policy';
 import { Button } from '@/components/ui/button';
 import { RoomAvailabilityCard } from './RoomAvailabilityCard';
+import { ShareHotelButton } from './ShareHotelButton';
 import { SimilarStays } from './SimilarStays';
 import { NearbyPlaces } from './NearbyPlaces';
 import { HotelAmenitiesList } from './HotelAmenitiesList';
@@ -379,14 +380,17 @@ export function HotelDetailsClient({ slug }: HotelDetailsClientProps) {
     // White page; cards get the faintest cream tint, 30% of the ivory background on white (by request)
     <div className="bg-white pt-16 sm:pt-[72px] [--card:color-mix(in_srgb,var(--background)_30%,white)]">
       <div className="page-container py-6 space-y-4">
-        {/* Compact Breadcrumb */}
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <a href="/" className="hover:text-primary">Home</a>
-          <span className="text-border">/</span>
-          <a href="/hotels" className="hover:text-primary">Hotels</a>
-          <span className="text-border">/</span>
-          <span className="text-foreground">{hotel.city}</span>
-        </nav>
+        {/* Compact Breadcrumb, with Share at the right */}
+        <div className="flex items-center justify-between gap-4">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+            <a href="/" className="hover:text-primary">Home</a>
+            <span className="text-border">/</span>
+            <a href="/hotels" className="hover:text-primary">Hotels</a>
+            <span className="text-border">/</span>
+            <span className="truncate text-foreground">{hotel.city}</span>
+          </nav>
+          <ShareHotelButton name={hotel.name} city={hotel.city} />
+        </div>
 
         {/* Compact Header */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 sm:gap-6">

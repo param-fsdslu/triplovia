@@ -71,8 +71,8 @@ export default async function BlogPostPage({
   const minutes = readingMinutes(blog.content || '')
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <Navbar transparent={false} />
+    <div className="min-h-screen flex flex-col bg-card">
+      <Navbar transparent={false} white />
 
       <main className="grow pt-16 sm:pt-[72px]">
         {/* ── Hero: the cover photo with the title over it ───────── */}

@@ -4,7 +4,8 @@
  * State → District → City dropdowns for the hotel form (India; lib/utils/india-locations.ts).
  * City lists the district's sub-districts (taluks) plus "Other" to type a place that isn't one,
  * e.g. Gokarna. Values not in the lists (older hotels) are kept and shown; for a country other
- * than India the three fields are plain text.
+ * than India the three fields are plain text. When several fields are set at once (Maps link), Radix
+ * Select reports '' while its options change; no option is empty, so those are ignored.
  */
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -83,6 +84,7 @@ export function LocationFields({ country, state, district, city, onChange }: Loc
         <Select
           value={stateEntry?.name ?? state}
           onValueChange={(value) => {
+            if (!value) return
             onChange('state', value)
             onChange('district', '')
             onChange('city', '')
@@ -111,6 +113,7 @@ export function LocationFields({ country, state, district, city, onChange }: Loc
         <Select
           value={districtEntry?.[0] ?? district}
           onValueChange={(value) => {
+            if (!value) return
             onChange('district', value)
             onChange('city', '')
             setTypingCity(false)
@@ -163,6 +166,7 @@ export function LocationFields({ country, state, district, city, onChange }: Loc
           <Select
             value={listedCity ?? ''}
             onValueChange={(value) => {
+              if (!value) return
               if (value === OTHER_CITY) {
                 setTypingCity(true)
                 onChange('city', '')

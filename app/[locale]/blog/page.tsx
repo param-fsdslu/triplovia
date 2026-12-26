@@ -43,11 +43,11 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const staysInCity = stays?.stays ?? 0
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--background)]">
-      <Navbar transparent={false} />
+    <div className="min-h-screen flex flex-col bg-card">
+      <Navbar transparent={false} white />
 
       {/* ── Page hero header ──────────────────────────────── */}
-      <div className="pt-16 sm:pt-20 bg-[var(--background)] border-b border-border/50">
+      <div className="pt-16 sm:pt-20 border-b border-border/50">
         <div className="page-container py-10 sm:py-14">
           {/* No "Journal" eyebrow above the title (removed by request) */}
           <div className="max-w-2xl">

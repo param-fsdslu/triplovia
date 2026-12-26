@@ -21,8 +21,8 @@ export default async function AccountLayout({ children }: { children: React.Reac
     ? new Date(user.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
     : undefined
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <Navbar transparent={false} />
+    <div className="min-h-screen flex flex-col bg-card">
+      <Navbar transparent={false} white />
 
       <div className="flex-1 pt-16 sm:pt-[72px]">
         <div className="page-container py-6 sm:py-8 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start lg:gap-8">

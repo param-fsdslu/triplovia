@@ -477,6 +477,40 @@ export const TABLES: Record<string, TableDef> = {
     ],
   },
   /** 360° photos (equirectangular, 2:1) for the hotel page's viewer; kept apart from the photo gallery */
+  // Business papers and their bytes: private, see hotel-documents.ts
+  hotel_documents: {
+    pk: 'id',
+    parent: { table: 'hotels', column: 'hotel_id' },
+    columns: {
+      id: { type: 'uuid', default: { fn: 'uuid' } },
+      hotel_id: { type: 'uuid' },
+      kind: { type: 'text' },
+      file_name: { type: 'text' },
+      content_type: { type: 'text' },
+      size: { type: 'int' },
+      storage_path: { type: 'text' },
+      created_at: { type: 'timestamptz', default: { fn: 'now' } },
+    },
+    unique: [],
+    fks: [
+      { name: 'hotel_documents_hotel_id_fkey', column: 'hotel_id', refTable: 'hotels', refColumn: 'id', onDelete: 'cascade' },
+    ],
+  },
+  hotel_document_chunks: {
+    pk: 'id',
+    parent: { table: 'hotels', column: 'hotel_id' },
+    columns: {
+      id: { type: 'uuid', default: { fn: 'uuid' } },
+      hotel_id: { type: 'uuid' },
+      document_id: { type: 'uuid' },
+      position: { type: 'int' },
+      data: { type: 'text' },
+    },
+    unique: [],
+    fks: [
+      { name: 'hotel_document_chunks_hotel_id_fkey', column: 'hotel_id', refTable: 'hotels', refColumn: 'id', onDelete: 'cascade' },
+    ],
+  },
   hotel_panoramas: {
     pk: 'id',
     parent: { table: 'hotels', column: 'hotel_id' },
@@ -582,6 +616,15 @@ export const TABLES: Record<string, TableDef> = {
       legal_name: { type: 'text' },
       legal_address: { type: 'text' },
       gst_rate: { type: 'numeric' },
+      pan_number: { type: 'text' },
+      // Sent by the owner through /list-property (lib/db/property-listings.ts), for the admin panel only
+      // (lib/utils/hotel-private.ts); listing_source = 'partner_form', NULL for hotels added in the panel
+      listing_source: { type: 'text' },
+      listing_notes: { type: 'text' },
+      vendor_agreement_version: { type: 'text' },
+      vendor_agreement_accepted_at: { type: 'timestamptz' },
+      google_maps_link: { type: 'text' },
+      owner_name: { type: 'text' },
     },
     unique: [['slug']],
     fks: [
